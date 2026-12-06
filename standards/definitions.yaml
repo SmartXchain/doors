@@ -10,7 +10,7 @@
 #   file fingerprint it was translated with (see the design), so results can be reproduced.
 # - Profiles may override `strength_words` per customer; nothing else here is overridden.
 
-version: 5
+version: 6
 date: 2026-12-06
 
 sources:
@@ -101,6 +101,12 @@ strengths:
 lead_in:
   ends_with: [":", "the following", "as follows"]
   inherit_strength: true
+
+# A requirement with no requirement word whose own title or nearest section heading
+# names a prohibition is a mandatory prohibition (e.g. MIL-STD-11991C C.2.4
+# "Prohibited General Parts" lists parts with no "shall"). Translator rule.
+heading_cues:
+  Mandatory: ["prohibited", "prohibition", "not permitted", "not allowed", "restricted parts", "restricted materials"]
 
 # Imperative test steps are binding when the whole method is introduced by a shall
 # statement (MIL-STD-961E 4.6.6h / MIL-STD-962D 4.7.6h): "The following test shall be performed:

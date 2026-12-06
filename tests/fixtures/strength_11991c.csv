@@ -1,0 +1,36 @@
+req_id,sentence,expected,note
+5.3.1.9.a,Die castings shall not be used where the casting might be subject to impact.,Mandatory,shall not
+5.2.17.8.e,Lead washers shall not be used.,Mandatory,
+5.3.2.2.1,"Foam plastics shall not be used for metal skin reinforcement, or as a core material in sandwich structural components.",Mandatory,
+5.4.3,Brazed joints shall be designed for shear loading and shall not be used to provide strength in tension for structural parts.,Mandatory,
+4.1.2,"System flow-down radiation hardness requirements* (low dose rate, high total dose) must be satisfied.",Mandatory,must
+F.2.4,Tailoring of the tests or inspections must be noted in the unauthorized supplier purchase report.,Mandatory,must
+5.4.4,Exceptions must be approved by the procuring activity.,Mandatory,must
+5.4.2.1,The joint areas of all parts to be welded shall be cleaned of contaminants and materials which may be detrimental to obtaining satisfactory welds.,Mandatory,may inside shall
+5.2.2.2,"The substrate material shall be such that it will not be the cause of, nor contribute to, the failure of any test for which it may be used.",Mandatory,will inside shall
+5.2.17.6.a,The design of the isolators shall be such that failure of the resilient material will not set the supported component free.,Mandatory,will inside shall
+5.3.5,Glare-proof glass shall be used when equipment to be viewed will be illuminated from an outside source.,Mandatory,
+5.4.5.7,"Controlled coating thicknesses should be used for RF applications to not impact performance, or the assembly shall be hermetically sealed.",Mandatory,should + shall
+5.2.7.1.c,The radiographic examination shall include the following accept and reject criteria:,Mandatory,lead-in
+D.2.3,Applicable contractor source control drawings shall be approved by the procuring activity and shall include the following as a minimum:,Mandatory,lead-in
+B.2.3.1,"The evaluation shall use the appropriate method for verification such as test, inspection, demonstration, and/or analysis.",Mandatory,flag and/or
+5.2.7.1,"Fuses shall meet the requirements of SAE AS5372, MIL-PRF-15160 or MIL-PRF- 23419, as suitable for the application.",Mandatory,flag suitable
+4.4.4,Documented procedures shall ensure that non- conforming materials and parts cannot be installed and/or fielded without procuring activity approval.,Mandatory,can inside shall
+5.2.1,Suppliers of PWBs should meet the requirements of IPC-1791.,Recommended,
+5.4.4,Neither primer nor sealant should be applied to the threaded portion of fasteners for which torque requirements are established without the coating.,Recommended,
+5.4.1,Structural bonding should conform to the guidelines of MIL-HDBK-83377.,Recommended,
+5.3.4,Ceramic material not used for electrical purposes may be glazed or unglazed and need not be treated.,Permissive,
+5.3.8.6.e,"Materials having moisture absorption of 1.0% or less, and those used in hermetically sealed containers, need not be impregnated.",Permissive,need not
+D.2.4,2/ Radiation testing is not required for hardness non-critical (HNC) items (see D.2.5).,Permissive,not required
+5.2.17.8.h,"When the assembly is not frequently disassembled and where maximum strength is not required, less thread engagement may be used.",Permissive,
+5.3.1.4.f,(1) Parts hardened up to 165 ksi UTS may be straightened at room temperature.,Permissive,
+4.3.5,Parts and materials may be qualified by similarity when supporting data are available.,Permissive,
+B.2.4.6,The table contains a representation of the types of qualification test requirements that may apply.,Permissive,informational either way
+B.2.4,"Generally, only the selected product will be qualified unless second sources are required or desired.",Declarative,
+4.2.1,Handling of components can induce electrostatic discharge that can cause component damage.,Capability,
+C.3.4.13,"In the presence of moisture and an electric field, silver migrates and can create short circuits very rapidly.",Capability,
+A.3.2,8/ Aluminum electrolytic capacitors stored >1 year can result in increased DC leakage current.,Capability,
+F.2.6,The information contained herein is intended for compliance.,Descriptive,appendix statement
+B.1.1,This appendix is a mandatory part of this standard.,Descriptive,appendix statement
+F.2.4,Failing results are a strong indicator of a potential counterfeit part.,Descriptive,
+5.2.17.6.c,Deviations from this requirement are subject to the approval of the procuring activity.,Descriptive,KNOWN LIMITATION: binding without a requirement word; reaches the engineer as Informational
