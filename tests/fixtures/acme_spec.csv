@@ -1,0 +1,29 @@
+Line,Requirement Text
+100,ACME Corp Supplier Requirements Document SRD-77
+101,REQ-0001 The supplier shall not use cadmium plating on any fastener.
+102,ACME PROPRIETARY - Page 1
+103,REQ-0002 Use of PVC insulation.
+104,REQ-0003 Resistors shall be derated by multiplying the rated power
+105,ACME PROPRIETARY - Page 2
+106,by 0.5 for all applications in sealed enclosures and
+107,exposed areas.
+108,ACME PROPRIETARY - Page 3
+109,REQ-0004 Parts with date codes older than 7 years shall not be installed.
+110,REQ-0005 Solder shall contain less than 3% Pb by weight is prohibited.
+111,ACME PROPRIETARY - Page 4
+112,REQ-0006 Documented procedures shall describe incoming inspection.
+113,REQ-0007 The supplier shall paint all enclosures gray.
+114,ACME PROPRIETARY - Page 5
+115,REQ-0008 Use of mercury switches.
+116,REQ-0009 Aluminum alloys with more than 5% magnesium shall not be used
+117,ACME PROPRIETARY - Page 6
+118,unless approved by the Government.
+119,REQ-0010 Plating with less than 50 micro inches of gold on contacts.
+120,ACME PROPRIETARY - Page 7
+121,REQ-0011 Use of vacuum tubes.
+122,REQ-0012 Documented procedures shall control counterfeit parts.
+123,ACME PROPRIETARY - Page 8
+124,REQ-0013 The supplier should keep records for ten years.
+125,REQ-0014 Use of carbon composition resistors.
+126,ACME PROPRIETARY - Page 9
+127,REQ-0015 Labels must be legible.
