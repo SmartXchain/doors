@@ -215,6 +215,33 @@ Only `/admin/` needs a login; the review pages have none yet.
   code makes old tests stale and sets a signed-off requirement back to Draft.
 - **Upload** asks for the document type: **Specification** (customer) or **Technical data
   package**. Both are processed the same way and listed on their own page.
+- **Upload file takes the customer's original document**, up to 50 MB, as well as a CSV.
+  It is read on this machine and becomes numbered rows (column 1 is the row number,
+  column 2 the text). From there it is translated, stored and revision-controlled
+  exactly like a CSV upload.
+  - **PDF:** one row per line of text, page by page. Page headers and footers stay in the
+    rows; the profile's "Text to skip" removes them. The text is read with pypdf; on the
+    MIL-STD-11991C example this gives the same 546 requirements as the CSV.
+  - **Word (.docx):** one row per paragraph, in order. Each table row is one row, with
+    its cells joined by ` | `. Headers and footers are left out.
+  - **PowerPoint (.pptx):** slide by slide, top to bottom, one row per paragraph. Table
+    rows are handled as in Word. Speaker notes are left out.
+  - Refused with a message: old `.doc`/`.ppt` (save as .docx/.pptx first), scanned PDFs
+    with no text (they need OCR first), password-protected or damaged files.
+- **Tables note** (in the Summary of a PDF, Word or PowerPoint upload):
+  - **Tables found:** the tables pdfplumber found in the PDF, named from their
+    "TABLE IV." caption where there is one, or the exact count in Word and PowerPoint.
+  - **Could not be extracted:** the cells came out empty or not as a table, or a caption
+    had no table under it. Each links to its page.
+  - **Pages with no text:** in a PDF, pages with almost no text, such as scanned
+    drawings. Word and PowerPoint list their pictures and charts the same way. Both are
+    marked "may be a table or figure".
+  - A table's text still goes into the rows as it was read, so check the listed ones
+    against the original.
+- **View PDF** (lists and upload page) opens the stored PDF in a new tab. Word and
+  PowerPoint uploads offer **Download original** instead. **Download source CSV** gives
+  the rows the file became, which can also be used with `run.py`. Re-translated uploads
+  keep the same original.
 - Each requirement page starts with the requirement-word table, and the requirement words
   in the original text are highlighted in their strength's colour.
 - **Sign-off rules (AS9100)** — engineers review one requirement at a time; quality approves:
