@@ -109,7 +109,8 @@ def spec_summary(spec: Specification) -> dict:
     rows = spec.rows.count()
     unassigned = spec.rows.filter(assigned=False).count()
     translated = sum(r.type in ("Data check", "Evidence") for r in reqs)
-    manual = len(reqs) - translated
+    not_needed = sum(r.status == "Not needed" for r in reqs)
+    manual = sum(r.type not in ("Data check", "Evidence") and r.status != "Not needed" for r in reqs)
     partial = sum("+PARTIAL" in r.translated_by for r in reqs)
     tables = sum(bool(TABLE_REF.search(r.source_text)) for r in reqs)
 
@@ -124,7 +125,7 @@ def spec_summary(spec: Specification) -> dict:
                         "needs_manual": len(group) - data - evidence,
                         "pct_translated": round((data + evidence) / len(group) * 100, 1)})
 
-    status_counts = {s: 0 for s in ("Draft", "Reviewed", "Approved", "Rejected")}
+    status_counts = {s: 0 for s in ("Draft", "Reviewed", "Approved", "Rejected", "Not needed")}
     for r in reqs:
         status_counts[r.status] = status_counts.get(r.status, 0) + 1
 
@@ -141,7 +142,7 @@ def spec_summary(spec: Specification) -> dict:
     if manual:
         notes.append(f"{_plural(manual, 'requirement needs', 'requirements need')} manual translation "
                      "(no pattern matched).")
-    return {"rows": rows, "requirements": len(reqs), "translated": translated, "manual": manual,
+    return {"rows": rows, "requirements": len(reqs), "translated": translated, "manual": manual, "not_needed": not_needed,
             "partial": partial, "unassigned": unassigned, "tables": tables, "by_area": by_area,
             "status_counts": status_counts,
             "pct_translated": round(translated / len(reqs) * 100, 1) if reqs else 0.0,
@@ -193,7 +194,10 @@ def save_code(req: Requirement, code: str) -> tuple[list[str], str | None]:
     if code == req.code:
         return [], "Code unchanged."
     info = "Code saved. Earlier tests are now stale; run them again."
-    if req.status in ("Reviewed", "Approved"):
+    if req.status == "Not needed":
+        info = "Code saved. The requirement was Not needed; status set back to Draft."
+        req.status = "Draft"
+    elif req.status in ("Reviewed", "Approved"):
         info = (f"Code changed: status set back to Draft (was {req.status}); "
                 "earlier tests are now stale, run them again.")
         req.status = "Draft"

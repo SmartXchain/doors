@@ -14,7 +14,7 @@ REVIEW_COLUMNS: list[str] = [
 AREAS = ["Parts list", "Material selection", "Prohibited materials",
          "Design requirements", "Other"]
 TYPES = ["Data check", "Evidence", "Needs manual translation"]
-STATUSES = ["Draft", "Reviewed", "Approved", "Rejected"]
+STATUSES = ["Draft", "Reviewed", "Approved", "Rejected", "Not needed"]
 
 
 class Row(BaseModel):

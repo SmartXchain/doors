@@ -33,7 +33,18 @@
 
   <div class="col-xl-6">
     <div class="card shadow-sm mb-4"><div class="card-body">
-      <h2 class="h6 text-uppercase text-muted">Translation into code</h2>
+      <div class="d-flex justify-content-between align-items-start">
+        <h2 class="h6 text-uppercase text-muted">Translation into code</h2>
+        {% if req.status != "Not needed" %}
+        <form method="post" action="{% url 'requirement_not_needed' spec.pk req.req_id %}" class="d-inline-flex gap-1"
+              onsubmit="return confirm('Mark this requirement not needed? Its code will be cleared.')">
+          {% csrf_token %}<input type="hidden" name="code_hash" value="{{ code_hash }}">
+          <input type="text" name="reviewed_by" class="form-control form-control-sm" style="width:9rem" placeholder="Reviewed by" aria-label="Reviewed by" required>
+          <button class="btn btn-outline-secondary btn-sm">Not needed</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if req.status == "Not needed" %}<div class="alert alert-secondary py-2 small">Marked <b>not needed</b> by {{ req.reviewed_by }} on {{ req.reviewed_date|date:"Y-m-d" }}. To bring it back, enter code below and save.</div>{% endif %}
       <form method="post" action="{% url 'requirement_code' spec.pk req.req_id %}">
         {% csrf_token %}
         {{ code_form.code }}
@@ -44,6 +55,7 @@
       </form>
     </div></div>
 
+    {% if req.status != "Not needed" %}
     <div class="card shadow-sm"><div class="card-body">
       <h2 class="h6 text-uppercase text-muted">Review and sign-off</h2>
       <form method="post" action="{% url 'requirement_signoff' spec.pk req.req_id %}">
@@ -71,6 +83,7 @@
         </div>
       </form>
     </div></div>
+    {% endif %}
   </div>
 </div>
 
