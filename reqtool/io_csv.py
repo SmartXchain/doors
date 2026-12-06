@@ -5,7 +5,7 @@ import csv
 import io
 from pathlib import Path
 
-from reqtool.models import Row
+from reqtool.models import REVIEW_COLUMNS, ReviewRecord, Row
 
 
 def _decode(data: bytes) -> str:
@@ -39,3 +39,26 @@ def read_rows(path: Path) -> list[Row]:
         if body:
             rows.append(Row(number=number, text=body))
     return rows
+
+
+def write_review_csv(path: Path, records: list[ReviewRecord]) -> None:
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(REVIEW_COLUMNS)
+        for rec in records:
+            w.writerow([getattr(rec, c) for c in REVIEW_COLUMNS])
+
+
+def read_review_csv(path: Path) -> list[ReviewRecord]:
+    text = _decode(Path(path).read_bytes())
+    reader = csv.reader(io.StringIO(text))
+    header = next(reader, [])
+    if header != REVIEW_COLUMNS:
+        raise ValueError(f"{path}: columns {header} do not match the review columns {REVIEW_COLUMNS}")
+    records = []
+    for cells in reader:
+        if not any(cells):
+            continue
+        cells = (cells + [""] * len(REVIEW_COLUMNS))[: len(REVIEW_COLUMNS)]
+        records.append(ReviewRecord(**dict(zip(REVIEW_COLUMNS, cells))))
+    return records
