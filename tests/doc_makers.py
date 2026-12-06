@@ -65,6 +65,36 @@ def make_pdf(pages: list[bytes]) -> bytes:
     return bytes(out)
 
 
+def png_bytes() -> bytes:
+    """A 1×1 PNG made in memory."""
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (1, 1), "white").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def make_docx(blocks: list[tuple[str, object]]) -> bytes:
+    """Blocks: ("h", text), ("p", text), ("table", cells), ("picture", None)."""
+    import docx
+    from docx.shared import Inches
+    doc = docx.Document()
+    for kind, value in blocks:
+        if kind == "h":
+            doc.add_heading(value, level=1)
+        elif kind == "p":
+            doc.add_paragraph(value)
+        elif kind == "table":
+            table = doc.add_table(rows=len(value), cols=len(value[0]))
+            for r, row in enumerate(value):
+                for c, text in enumerate(row):
+                    table.cell(r, c).text = text
+        elif kind == "picture":
+            doc.add_picture(io.BytesIO(png_bytes()), width=Inches(1))
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
 def encrypted_pdf(text: str, password: str) -> bytes:
     from pypdf import PdfReader, PdfWriter
     writer = PdfWriter()

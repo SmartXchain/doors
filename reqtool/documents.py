@@ -149,6 +149,65 @@ def _table_notes(pages: list[list[str]], found: list[list[tuple[bool, str]]]) ->
     return notes
 
 
+EMPTY_TABLE = "table has no text"
+
+
+def _row_text(row) -> tuple[str, int]:
+    """A table row as "cell | cell" (a merged cell once), and how many cells had text."""
+    texts, seen = [], set()
+    for cell in row.cells:
+        if id(cell._tc) in seen:
+            continue
+        seen.add(id(cell._tc))
+        text = _clean(cell.text)
+        if text:
+            texts.append(text)
+    return " | ".join(texts), len(texts)
+
+
+def docx_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
+    """Paragraphs and table rows in document order; headers, footers and nested tables left out."""
+    import docx
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+    try:
+        doc = docx.Document(io.BytesIO(data))
+    except Exception as exc:   # noqa: BLE001 — any parse failure is shown to the engineer
+        raise ConversionError(f"This file could not be read as Word: {exc}") from None
+    report = DocumentReport(kind="docx")
+    rows: list[Row] = []
+    heading = ""
+
+    def where() -> str:
+        return f"after {heading}" if heading else "at start"
+
+    for child in doc.element.body.iterchildren():
+        tag = child.tag.rsplit("}", 1)[-1]
+        if tag == "p":
+            para = Paragraph(child, doc)
+            text = _clean(para.text)
+            if child.xpath(".//w:drawing"):
+                report.figures.append(f"picture {where()}")
+            if text:
+                rows.append(Row(number=len(rows) + 1, text=text))
+                if (para.style.name or "").startswith("Heading"):
+                    heading = text
+        elif tag == "tbl":
+            table = Table(child, doc)
+            filled = 0
+            for row in table.rows:
+                text, count = _row_text(row)
+                filled += count
+                if text:
+                    rows.append(Row(number=len(rows) + 1, text=text))
+            n = len(report.tables) + 1
+            report.tables.append(TableNote(label=f"Table {n}", where=where(), ok=filled > 0,
+                                           reason="" if filled else EMPTY_TABLE))
+    if not rows:
+        raise ConversionError(NO_TEXT)
+    return rows, report
+
+
 def pdf_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
     pages = _pdf_pages(data)
     report = DocumentReport(kind="pdf", pages=len(pages))
