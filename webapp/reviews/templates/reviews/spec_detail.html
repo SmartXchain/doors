@@ -21,7 +21,7 @@
     <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold">{{ s.requirements }}</div><div class="small text-muted">Requirements found</div></div></div>
     <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-success">{{ s.translated }}</div><div class="small text-muted">Translated ({{ s.pct_translated }}%)</div></div></div>
     <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-danger">{{ s.manual }}</div><div class="small text-muted">Not translated</div></div></div>
-    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-secondary">{{ s.not_needed }}</div><div class="small text-muted">Not needed</div></div></div>
+    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-secondary">{{ s.not_applicable }}</div><div class="small text-muted">Not applicable</div></div></div>
     <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-warning">{{ s.partial }}</div><div class="small text-muted">Partial</div></div></div>
     <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold"><a href="{% url 'unassigned' spec.pk %}">{{ s.unassigned }}</a></div><div class="small text-muted">Unassigned rows</div></div></div>
     {% endwith %}
@@ -69,7 +69,7 @@
       <td><a href="{% url 'requirement' spec.pk r.req_id %}" class="fw-semibold">{{ r.req_id }}</a> {{ r.title }}</td>
       <td class="font-monospace small text-muted">{{ r.source_rows }}</td>
       <td>{{ r.area }}</td>
-      <td>{% if r.type == "Data check" %}<span class="badge text-bg-success">{{ r.type }}</span>{% elif r.type == "Evidence" %}<span class="badge text-bg-warning">{{ r.type }}</span>{% elif r.type == "Text info" %}<span class="badge text-bg-secondary">{{ r.type }}</span>{% else %}<span class="badge text-bg-danger">{{ r.type }}</span>{% endif %}</td>
+      <td>{% if r.type == "Data check" %}<span class="badge text-bg-success">{{ r.type }}</span>{% elif r.type == "Evidence" %}<span class="badge text-bg-warning">{{ r.type }}</span>{% elif r.type == "Informational" %}<span class="badge text-bg-secondary">{{ r.type }}</span>{% else %}<span class="badge text-bg-danger">{{ r.type }}</span>{% endif %}</td>
       <td class="font-monospace small text-muted">{{ r.translated_by }}</td>
       <td>{{ r.status }}</td>
       <td class="small">{% if row.evidence.0 %}<span class="text-success">✓ pass</span>{% else %}<span class="text-muted">– pass</span>{% endif %} {% if row.evidence.1 %}<span class="text-success">✓ fail</span>{% else %}<span class="text-muted">– fail</span>{% endif %}</td>

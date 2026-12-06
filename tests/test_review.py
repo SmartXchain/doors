@@ -77,8 +77,8 @@ def test_rule_without_fail_if_refused():
         assert msgs and "fail_if" in msgs[0], code
 
 
-def test_not_needed_allows_blank_code_and_needs_reviewer():
-    ok = ReviewRecord(req_id="A", code="", status="Not needed", reviewed_by="R")
+def test_not_applicable_allows_blank_code_and_needs_reviewer():
+    ok = ReviewRecord(req_id="A", code="", status="Not applicable", reviewed_by="R")
     assert check_review([ok]) == []
-    assert any("Reviewed by" in m for m in check_review([ReviewRecord(req_id="A", code="", status="Not needed")]))
+    assert any("Reviewed by" in m for m in check_review([ReviewRecord(req_id="A", code="", status="Not applicable")]))
     assert check_review([ReviewRecord(req_id="A", code="", status="Draft")])

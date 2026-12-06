@@ -30,7 +30,7 @@ class CodeForm(forms.Form):
 
 
 class SignoffForm(forms.Form):
-    status = forms.ChoiceField(choices=[(s, s) for s in STATUSES if s != "Not needed"], widget=forms.Select(attrs={"class": "form-select"}))
+    status = forms.ChoiceField(choices=[(s, s) for s in STATUSES if s != "Not applicable"], widget=forms.Select(attrs={"class": "form-select"}))
     reviewed_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))
     reviewed_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}))
     approved_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))

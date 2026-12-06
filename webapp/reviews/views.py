@@ -251,22 +251,22 @@ def requirement_code(request, pk, req_id):
 
 
 @require_POST
-def requirement_not_needed(request, pk, req_id):
+def requirement_not_applicable(request, pk, req_id):
     req = _get_req(pk, req_id)
     if not _page_is_current(request, req):
         messages.error(request, STALE_PAGE)
         return redirect("requirement", pk=pk, req_id=req_id)
     name = request.POST.get("reviewed_by", "").strip()
     if not name:
-        messages.error(request, "Not saved: Reviewed by is required to mark a requirement not needed")
+        messages.error(request, "Not saved: Reviewed by is required to mark a requirement not applicable")
         return redirect("requirement", pk=pk, req_id=req_id)
     req.code = ""
-    req.status = "Not needed"
-    req.type = "Text info"
+    req.status = "Not applicable"
+    req.type = "Informational"
     req.reviewed_by = name
     req.reviewed_date = datetime.date.today()
     req.save()
-    messages.success(request, f"{req.req_id} marked not needed by {name}; its code is now blank. "
+    messages.success(request, f"{req.req_id} marked not applicable by {name}; its code is now blank. "
                               "To bring it back, open it, enter code and save.")
     return redirect("spec_detail", pk=pk)
 

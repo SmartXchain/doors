@@ -1,6 +1,8 @@
 from django.db import models
 
-STATUS_CHOICES = [(s, s) for s in ("Draft", "Reviewed", "Approved", "Rejected")]
+from reqtool.models import STATUSES  # noqa: E402
+
+STATUS_CHOICES = [(s, s) for s in STATUSES]
 EXPECTED_CHOICES = [("pass", "Pass"), ("fail", "Fail")]
 ACTUAL_CHOICES = EXPECTED_CHOICES + [("error", "Error")]
 

@@ -48,13 +48,13 @@ def check_review(records: list[ReviewRecord], current: list[ReviewRecord] | None
     messages: list[str] = []
     now = {r.req_id: r for r in current} if current is not None else None
     for rec in records:
-        if rec.status == "Not needed" and not rec.code.strip():
-            problems = []  # engineer judged the requirement not needed; no code
+        if rec.status == "Not applicable" and not rec.code.strip():
+            problems = []  # engineer judged the requirement not applicable; no code
         else:
             problems = _code_problems(rec.code)
         if rec.status not in STATUSES:
             problems.append(f"status {rec.status!r} is not one of {', '.join(STATUSES)}")
-        if rec.status in ("Reviewed", "Not needed") and not rec.reviewed_by.strip():
+        if rec.status in ("Reviewed", "Not applicable") and not rec.reviewed_by.strip():
             problems.append("status {rec.status} but Reviewed by is empty")
         if rec.status == "Approved" and not rec.approved_by.strip():
             problems.append("status Approved but Approved by is empty")

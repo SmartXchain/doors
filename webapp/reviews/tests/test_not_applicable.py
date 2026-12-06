@@ -7,7 +7,7 @@ from reviews.services import code_hash, import_spec, spec_summary
 FIXTURES = settings.REPO_ROOT / "tests" / "fixtures"
 
 
-class NotNeededTests(TestCase):
+class NotApplicableTests(TestCase):
     def setUp(self):
         self.spec = import_spec("Sample", (FIXTURES / "mil_sample.csv").read_bytes(), "s.csv", "mil-std-11991c")
         self.req = Requirement.objects.filter(spec=self.spec, type="Needs manual translation").first()
@@ -15,21 +15,21 @@ class NotNeededTests(TestCase):
 
     def mark(self, name="R. Lee", **extra):
         data = {"reviewed_by": name, "code_hash": code_hash(self.req.code), **extra}
-        return self.client.post(self.url + "not-needed/", data, follow=True)
+        return self.client.post(self.url + "not-applicable/", data, follow=True)
 
     def reload(self):
         return Requirement.objects.get(pk=self.req.pk)
 
     def test_button_shown(self):
-        self.assertContains(self.client.get(self.url), "Not needed")
+        self.assertContains(self.client.get(self.url), "Not applicable")
 
     def test_mark_blanks_code(self):
         r = self.mark()
         req = self.reload()
-        self.assertEqual((req.code, req.status, req.reviewed_by), ("", "Not needed", "R. Lee"))
+        self.assertEqual((req.code, req.status, req.reviewed_by), ("", "Not applicable", "R. Lee"))
         self.assertIsNotNone(req.reviewed_date)
-        self.assertContains(r, "marked not needed")
-        self.assertEqual(req.type, "Text info")
+        self.assertContains(r, "marked not applicable")
+        self.assertEqual(req.type, "Informational")
         self.assertEqual(r.redirect_chain[-1][0], f"/specs/{self.spec.pk}/")
 
     def test_name_required(self):
@@ -42,12 +42,12 @@ class NotNeededTests(TestCase):
         self.assertContains(r, "code changed since this page was loaded")
         self.assertEqual(self.reload().status, "Draft")
 
-    def test_summary_excludes_not_needed_from_manual(self):
+    def test_summary_excludes_not_applicable_from_manual(self):
         before = spec_summary(self.spec)["manual"]
         self.mark()
         s = spec_summary(self.spec)
         self.assertEqual(s["manual"], before - 1)
-        self.assertEqual(s["not_needed"], 1)
+        self.assertEqual(s["not_applicable"], 1)
 
     def test_entering_code_returns_to_draft(self):
         self.mark()
