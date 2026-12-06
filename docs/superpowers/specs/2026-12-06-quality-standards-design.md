@@ -2,6 +2,9 @@
 
 Date: 2026-12-06
 Status: Draft, awaiting approval
+
+> **AS9145 is deferred** until the user has a copy. Where this document mentions
+> AS9145 phases or design outputs, read MIL-STD-31000C TDP elements instead.
 Builds on: `2026-12-06-django-review-app-design.md` (web app on `main` + `feature/not-needed`)
 
 ## Intent and the why
@@ -49,7 +52,7 @@ against real drawings/models is later.
 4. Sign-off enforces AS9100 independence and justification.
 5. Key characteristics (AS9103) recorded per requirement.
 6. Each requirement tagged with the design/TDP deliverable it feeds
-   (AS9145 / MIL-STD-31000C).
+   (MIL-STD-31000C).
 7. The review CSV export carries the new fields so it can be filed in the TDP.
 
 ## Non-goals
@@ -168,15 +171,13 @@ counts per deliverable.
   significantly affects fit, form, function, performance, service life or
   producibility and so needs specific variation control.
 
-## 5. Deliverable tag (AS9145 / MIL-STD-31000C)
+## 5. Deliverable tag (MIL-STD-31000C)
 
-- Field **Feeds deliverable**, one choice from a list kept in
-  `standards/deliverables.yaml` (editable file, not code). Initial list:
-  Drawing notes; Parts list / associated list; 3D model annotations;
-  Material and finish callouts; Key characteristics list; Design risk analysis;
-  Design verification plan; Inspection and test requirements; TDP data
-  management (index, revision, markings); Other.
-- Default suggested from the requirement's area; engineer can change it.
+- Field **Feeds deliverable**: which part of the TDP the requirement must appear
+  in or be checked against. Choices and their MIL-STD-31000C element (4.4 a-g,
+  4.5) are in `standards/definitions.yaml` (`deliverables`).
+- Default suggested from the requirement's words (cues), then from its area;
+  the engineer can change it.
 
 ## 6. Export
 

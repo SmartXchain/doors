@@ -2,14 +2,14 @@
 # every upload, so the same text always gets the same classification.
 #
 # - Paraphrased from the sources below; no standard's text is reproduced.
-#   AS9100/AS9103/AS9145 are SAE copyrighted: check paraphrases against licensed copies.
+#   AS9100/AS9103 are SAE copyrighted: paraphrased from licensed copies, never quoted.
 # - Entries marked `verify: true` were written from general knowledge of the source and
 #   must be checked by quality before they are relied on.
 # - Change control: bump `version` on every edit. Each upload records the version and
 #   file fingerprint it was translated with (see the design), so results can be reproduced.
 # - Profiles may override `strength_words` per customer; nothing else here is overridden.
 
-version: 3
+version: 4
 date: 2026-12-06
 
 sources:
@@ -30,9 +30,9 @@ sources:
     used_for: [document types, specification vs standard vs handbook]
   - id: MIL-STD-31000C
     title: Technical data packages
+    edition: MIL-STD-31000C, 3 February 2025 (reviewed 2026-12-06; 3.1, 4.2-4.7)
     access: public (Distribution A)
-    used_for: [TDP types, TDP elements, deliverables]
-    verify: true
+    used_for: [TDP levels, TDP types, TDP elements, data management products, deliverables, characteristic]
   - id: AS9100
     title: Quality management systems - aviation, space and defense
     edition: AS9100D (reviewed 2026-12-06, licensed copy; definitions 3.1-3.5, clause 4.3)
@@ -43,11 +43,7 @@ sources:
     edition: AS9103A (reviewed 2026-12-06, licensed copy; definitions 3.1-3.8)
     access: SAE, licensed
     used_for: [key characteristic identification and control]
-  - id: AS9145
-    title: Advanced product quality planning and production part approval process
-    access: SAE, licensed
-    used_for: [APQP phases, design-phase outputs, PPAP elements]
-    verify: true
+# AS9145 (APQP/PPAP) is deferred until a copy is available.
 
 # --- 1. Requirement strength ------------------------------------------------------------
 # Checked per sentence, whole words, case-insensitive. Phrases are checked before single
@@ -228,59 +224,89 @@ terms:
     examples: [false marking or labeling, grade, serial number, date code, documentation, performance characteristics]
     cues: ["counterfeit", "suspect counterfeit", "authorized distributor", "original component manufacturer", "OCM"]
   Foreign object debris:
-    source: AS9100 practice
+    source: AS9100D 8.5.1 and 8.5.4 (prevention, detection and removal of foreign objects)
     meaning: Material foreign to the product that could cause damage or malfunction.
     cues: ["foreign object", "FOD"]
-    verify: true
+  Characteristic:
+    source: MIL-STD-31000C 3.1.8
+    meaning: >-
+      A trait or attribute of a feature (size, location, form, property) controlled by a
+      specification limit, a toleranced dimension, a geometric tolerance or another numerical
+      or non-numerical control. Key characteristics are chosen from these.
 
-# --- 6. AS9145 (APQP / PPAP) — design focus ----------------------------------------------
-apqp_phases:
-  - {n: 1, name: Planning}
-  - {n: 2, name: Product design and development}
-  - {n: 3, name: Process design and development}
-  - {n: 4, name: Product and process validation}
-  - {n: 5, name: Ongoing production, use and post-delivery}
-design_outputs:   # phase 2 outputs most often driven by specification requirements
-  - {name: Design records (drawings, models), cues: ["drawing", "model", "dimension", "marking", "note"]}
-  - {name: Design risk analysis, cues: ["failure mode", "FMEA", "risk", "hazard"]}
-  - {name: Design verification plan and report, cues: ["verify", "verification", "qualification", "test", "analysis"]}
-  - {name: Key characteristics, cues: ["key characteristic", "critical", "tolerance"]}
-  - {name: Materials and special processes, cues: ["material", "finish", "plating", "coating", "heat treat", "weld", "solder"]}
-verify_apqp: true
+# --- 6. MIL-STD-31000C technical data package --------------------------------------------
+tdp:
+  definition: The authoritative technical definition of an item, supporting acquisition, production, inspection, engineering and logistics support (3.1.47).
+  levels:   # 4.2, 5.2
+    - Conceptual
+    - Developmental
+    - Product
+  types:    # 4.3
+    Type 2D: 2D drawings.
+    Type 3D: One or more of 3D native models, 2D drawings derived from them, 3Di viewables, neutral files.
+  elements:   # 4.4 a-g: actual components of the TDP (3.1.49)
+    - {id: a, name: Engineering design data and associated lists, includes: [end item and lower-level components, special inspection equipment, special tooling]}
+    - {id: b, name: Specifications}
+    - {id: c, name: Software documentation}
+    - {id: d, name: Special packaging instruction documents}
+    - {id: e, name: Quality assurance provisions}
+    - {id: f, name: Additive manufacturing data file}
+    - {id: g, name: Required manufacturing process descriptions}
+  data_management_products:   # 4.5: information about the TDP, not about the item (3.1.48)
+    - Technical data package list (TDPL)
+    - Document number assignment report
+    - Required manufacturing process description approval request
+    - Source control approval request
+    - Engineering drawing tree
+  also: [TDP metadata (4.6), supplementary technical data (4.7)]
+  terms:
+    Associated list: Tabulated engineering information for an item on a drawing, e.g. parts list, data list, index list, application list, wire list (3.1.6).
+    Annotation: Visible dimensions, tolerances, notes, text or symbols (3.1.5).
+    PMI: Non-geometric annotations in a 3D CAD file (dimensions, tolerances, notes, surface finish, datums, material specifications, special symbols) needed for manufacture and inspection (3.1.30).
+    Quality assurance provisions: Documented requirements, procedures and criteria to show products conform to design requirements (3.1.33).
 
-# --- 7. MIL-STD-31000C TDP elements -> deliverable tags ----------------------------------
+# Deliverable tag: which part of the TDP a reviewed requirement must appear in or be checked
+# against. Each maps to a MIL-STD-31000C element or data management product.
 deliverables:
-  - name: Drawing notes
-    tdp_element: Product definition data (2D drawing)
-    cues: ["drawing", "note", "callout", "marking", "identification"]
-  - name: 3D model annotations
-    tdp_element: Product definition data (3D model, model-based definition)
-    cues: ["model", "3D", "MBD", "annotation", "PMI"]
-  - name: Parts list / associated list
-    tdp_element: Associated lists
-    cues: ["parts list", "bill of material", "BOM", "associated list", "data list", "index list"]
+  - name: Drawing notes and annotations
+    tdp: "4.4a engineering design data (2D drawing notes, 3D annotations / PMI)"
+    cues: ["drawing", "note", "callout", "annotation", "PMI", "model", "dimension", "tolerance", "datum"]
+  - name: Marking and identification
+    tdp: "4.4a engineering design data"
+    cues: ["marking", "marked", "identification", "nameplate", "label", "serial number"]
   - name: Material and finish callouts
-    tdp_element: Product definition data
-    cues: ["material", "finish", "plating", "coating", "alloy", "prohibited"]
-  - name: Key characteristics list
-    tdp_element: Product definition data / quality assurance provisions
-    cues: ["key characteristic", "critical characteristic"]
-  - name: Inspection and test requirements
-    tdp_element: Quality assurance provisions
-    cues: ["inspect", "inspection", "test", "examination", "acceptance"]
+    tdp: "4.4a engineering design data (PMI material specifications, surface finish)"
+    cues: ["material", "finish", "plating", "coating", "alloy", "prohibited", "surface treatment"]
+  - name: Parts list / associated lists
+    tdp: "4.4a associated lists"
+    cues: ["parts list", "bill of material", "BOM", "associated list", "data list", "index list", "wire list"]
+  - name: Key characteristics
+    tdp: "4.4a engineering design data (characteristics, 3.1.8)"
+    cues: ["key characteristic", "critical characteristic", "critical dimension"]
+  - name: Specifications
+    tdp: "4.4b specifications"
+    cues: ["specification", "in accordance with", "conform to"]
+  - name: Software documentation
+    tdp: "4.4c software documentation"
+    cues: ["software", "firmware", "source code"]
   - name: Special packaging instructions
-    tdp_element: Special packaging instructions
-    cues: ["packaging", "packing", "preservation"]
+    tdp: "4.4d special packaging instruction documents"
+    cues: ["packaging", "packing", "preservation", "SPI"]
+  - name: Quality assurance provisions
+    tdp: "4.4e quality assurance provisions"
+    cues: ["inspect", "inspection", "test", "examination", "acceptance", "verification", "first article"]
+  - name: Required manufacturing processes
+    tdp: "4.4g required manufacturing process descriptions"
+    cues: ["process", "weld", "solder", "heat treat", "bond", "required manufacturing process"]
   - name: TDP data management
-    tdp_element: TDP data management products
-    cues: ["revision", "index", "data rights", "distribution statement", "export control", "ITAR"]
+    tdp: "4.5 data management products; metadata"
+    cues: ["TDPL", "drawing tree", "revision", "document number", "distribution statement", "data rights", "export control", "source control"]
   - name: Other
-    tdp_element: ""
+    tdp: ""
     cues: []
 area_default_deliverable:
-  Parts list: Parts list / associated list
+  Parts list: Parts list / associated lists
   Material selection: Material and finish callouts
   Prohibited materials: Material and finish callouts
-  Design requirements: Drawing notes
+  Design requirements: Drawing notes and annotations
   Other: Other
-verify_tdp_elements: true
