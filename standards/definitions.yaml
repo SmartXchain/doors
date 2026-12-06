@@ -9,20 +9,23 @@
 #   file fingerprint it was translated with (see the design), so results can be reproduced.
 # - Profiles may override `strength_words` per customer; nothing else here is overridden.
 
-version: 1
+version: 2
 date: 2026-12-06
 
 sources:
   - id: MIL-STD-961
     title: Defense and program-unique specifications format and content
+    edition: MIL-STD-961E w/Change 5, 25 November 2025 (reviewed 2026-12-06)
     access: public (Distribution A)
     used_for: [requirement words, specification sections, verification methods, performance vs detail]
   - id: MIL-STD-962
     title: Defense standards format and content
+    edition: MIL-STD-962D w/Change 3, 6 May 2025 (reviewed 2026-12-06)
     access: public (Distribution A)
     used_for: [requirement words, standard sections, mandatory vs informational appendices]
   - id: DoDM-4120.24
     title: Defense Standardization Program (DSP) procedures
+    edition: copy in project root (reviewed 2026-12-06; glossary used)
     access: public
     used_for: [document types, specification vs standard vs handbook]
   - id: MIL-STD-31000C
@@ -52,28 +55,29 @@ strengths:
     meaning: Binding requirement; must be met and verified.
     phrases: ["shall not", "must not"]
     words: [shall, must]
-    source: MIL-STD-961, MIL-STD-962 (use of "shall" for requirements)
+    source: MIL-STD-961E 4.6.6h and MIL-STD-962D 4.7.6h
     note: >-
-      MIL-STD-961/962 reserve "shall" for requirements and discourage "must"; customer
-      documents still use "must" as binding, so it is treated as Mandatory.
+      Both standards use "shall" (the emphatic form) for binding provisions and forbid
+      "must" for mandatory provisions (4.6.6k / 4.7.6k). Customer documents still use "must" as
+      binding, so it is treated as Mandatory here.
     translate: true
   - name: Permissive
     meaning: Allowed or not required; no requirement is stated.
     phrases: ["need not", "is not required", "are not required", "not mandatory", "is optional", "at the option of"]
     words: [may]
-    source: MIL-STD-961, MIL-STD-962 ("may" expresses a nonmandatory provision)
+    source: MIL-STD-961E 4.6.6j / MIL-STD-962D 4.7.6j ("should" and "may" express nonmandatory provisions)
     translate: false
   - name: Recommended
     meaning: Recommended practice; nonmandatory, but the engineer records adopt or justify.
     phrases: ["is recommended", "are recommended"]
     words: [should]
-    source: MIL-STD-961, MIL-STD-962 ("should" expresses a nonmandatory provision)
+    source: MIL-STD-961E 4.6.6j / MIL-STD-962D 4.7.6j ("should" and "may" express nonmandatory provisions)
     translate: false
   - name: Declarative
     meaning: Declaration of purpose, or an action by the Government or customer; not a requirement on the supplier.
     phrases: []
     words: [will]
-    source: MIL-STD-961, MIL-STD-962 ("will" expresses a declaration of purpose or future happening)
+    source: 'MIL-STD-961E 4.6.6i / MIL-STD-962D 4.7.6i ("will" = declaration of purpose by the Government, or simple futurity)'
     translate: false
   - name: Capability
     meaning: States what is possible; no requirement.
@@ -94,19 +98,39 @@ lead_in:
   ends_with: [":", "the following", "as follows"]
   inherit_strength: true
 
+# Imperative test steps are binding when the whole method is introduced by a shall
+# statement (MIL-STD-961E 4.6.6h / MIL-STD-962D 4.7.6h): "The following test shall be performed:
+# Turn the indicator to zero ..." -> each imperative step is Mandatory.
+imperative_procedures:
+  lead_in_cues: ["following test shall be performed", "following procedure shall be", "shall be performed as follows", "shall be tested as follows"]
+  step_strength: Mandatory
+  source: MIL-STD-961E 4.6.6h / MIL-STD-962D 4.7.6h
+
+# Indefinite terms are not allowed in requirements (MIL-STD-961E 4.6.6l / MIL-STD-962D 4.7.6l).
+# A Mandatory sentence containing one is translated but flagged "ambiguous term" for
+# the engineer, because it cannot be checked objectively.
+indefinite_terms:
+  terms: ["and/or", "suitable", "adequate", "first rate", "best possible", "and others", "the like", "e.g.", "etc.", "i.e."]
+  source: MIL-STD-961E 4.6.6l / MIL-STD-962D 4.7.6l
+
 # --- 2. Document types (DoDM 4120.24) ----------------------------------------------------
 document_types:
   - name: Specification
-    meaning: Describes the essential technical requirements for an item and how to verify they are met.
+    meaning: Supports acquisition by describing the essential technical requirements for an item and how to verify them.
+    source: DoDM 4120.24 glossary (specification; defense specification)
     kinds:
-      Performance specification: States required results and verification criteria without saying how to achieve them.
-      Detail specification: States design requirements (materials, how to make it) as well as results.
+      Performance specification: Required results with criteria for verifying compliance, without the method of achieving them (functions, environment, interfaces, interchangeability).
+      Detail specification: Design requirements such as materials, how a requirement is achieved, or how the item is made; a mix of performance and detail requirements is still a detail specification.
     cues: ["specification", "MIL-PRF-", "MIL-DTL-", "-SPEC"]
   - name: Standard
-    meaning: Establishes uniform engineering or technical requirements for processes, procedures, practices or methods.
+    meaning: Establishes uniform engineering and technical requirements for processes, procedures, practices and methods.
+    source: DoDM 4120.24 glossary (defense standard)
+    kinds: [interface standard, design criteria standard, manufacturing process standard, standard practice, test method standard]
     cues: ["standard", "MIL-STD-"]
   - name: Handbook
-    meaning: Guidance only; cannot be cited as a requirement. All its text is treated as at most Recommended.
+    meaning: Provides procedural, technical, engineering or design information; treated as guidance, so all its text is at most Recommended.
+    source: DoDM 4120.24 glossary (defense handbook)
+    verify: true   # the "not citable as a requirement" rule is in MIL-STD-967, not in the documents reviewed
     cues: ["handbook", "MIL-HDBK-"]
     cap_strength: Recommended
   - name: Technical data package
@@ -118,6 +142,8 @@ document_types:
 # --- 3. Document sections (MIL-STD-961 / MIL-STD-962) -----------------------------------
 # Section number -> what the text in it is. Used to correct the strength and the type.
 sections:
+  # "Shall" must not appear in spec sections 1, 2, 6 (MIL-STD-961E 4.6.6h) or in
+  # standard sections 1, 2, 3, 6 (MIL-STD-962D 4.7.6h); a "shall" there is flagged.
   specification:
     "1": {name: Scope, strength_cap: Descriptive}
     "2": {name: Applicable documents, strength_cap: Descriptive, note: "References only; requirements come from where they are cited."}
@@ -132,17 +158,21 @@ sections:
     "4": {name: General requirements}
     "5": {name: Detailed requirements}
     "6": {name: Notes, strength_cap: Descriptive}
-  appendix_status:
-    mandatory_cues: ["is a mandatory part of", "mandatory part of this"]
-    informational_cues: ["not a mandatory part", "for guidance only", "information only", "informational only"]
+  appendix_status:   # MIL-STD-961E appendix statement: "This Appendix is / is not a mandatory part ... for compliance / guidance only"
+    mandatory_cues: ["is a mandatory part of", "intended for compliance"]
+    informational_cues: ["is not a mandatory part", "not a mandatory part", "for guidance only", "for information only"]
 
 # --- 4. Verification methods (MIL-STD-961 section 4) -------------------------------------
-verification_methods:
-  Analysis: Verification by calculation, modelling or evaluation of data.
-  Demonstration: Verification by operating the item to show a function, without instrumented measurement.
-  Examination: Verification by visual or simple physical checks of the item or its documents.
-  Test: Verification by measured operation under defined conditions.
-  # verify: some program documents use "Inspection" in place of "Examination".
+verification_methods:   # MIL-STD-961E definitions 3.2, 3.12, 3.16, 3.50 (paraphrased)
+  Analysis: Evidence from established technical or mathematical models, simulations, algorithms, charts or other scientific methods.
+  Demonstration: Actual operation of the item to show required functions under given scenarios; may be instrumented.
+  Examination: Generally nondestructive checks by the senses, simple manipulation, and mechanical or electrical gauging and measurement.
+  Test: Scientific principles and procedures applied to determine the item's properties or functional capabilities.
+verification_terms:   # MIL-STD-961E 3.20 and 5.9.4
+  Inspection: Examination and testing of supplies and services to determine conformance.
+  First article inspection: Required when section 3 calls for it.
+  Qualification inspection: Required when section 3 states a qualification requirement.
+  Conformance inspection: Ensures production items meet the requirements.
 
 # --- 5. Quality terms (AS9100 / AS9103) — paraphrased -------------------------------------
 terms:
