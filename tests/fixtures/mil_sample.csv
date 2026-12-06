@@ -1,0 +1,54 @@
+Row,Text
+536,C.3.4.11 Zinc or Zinc Alloys ............................................................................................... 171
+2829,"4.3.11 Prohibited Parts, Materials, and Processes. Documented procedures shall ensure"
+2830,"that fielded systems do not include prohibited parts, materials, and processes defined in"
+2831,Appendix C without procuring activity approval.
+2832,"4.4 Life Cycle Management. Documented procedures shall ensure that all parts,"
+2833,"materials, and processes included in delivered equipment meet the system requirements for the"
+2834,application life cycle.
+2835,4.4.1 Procurement. Documented procedures shall ensure procurement of parts and
+2836,materials that meet the allocated system requirements.
+2837,4.4.2 Counterfeit Prevention. Documented procedures shall ensure avoidance of
+2838,"counterfeit parts and materials, and that potential counterfeit parts and materials are controlled to"
+2839,not impact system performance. Parts procured from sources other than the original
+2840,"manufacturer, or a source approved by the original manufacturer, requires approval by the"
+2841,procuring activity. Counterfeit prevention requirements are in Appendix F.
+2842,4.4.3 Continuous Monitoring. The manufacture of parts and materials shall be
+2843,accomplished in accordance with documented processes and processing controls that ensure the
+2844,reliability and quality required. This documentation shall be in sufficient detail to provide a
+2845,"controlled manufacturing baseline for the manufacturer, which ensures that subsequent"
+6697,C.2.1.6 Parts with Date Codes Over 5 Years Old. Parts with date codes more than 5 years
+6698,old at the time of assembly without a Government approved process.
+6699,"Rationale: Depending on construction, handling, and storage, parts can become unsolderable,"
+6700,"contaminated, damaged, and otherwise degraded. Recertification can eliminate most concerns of"
+6701,damage issues associated with long-term handling and storage. Recertification can provide
+6702,baseline properties for reliability forecasting.
+6703,C.2.2 Prohibited Microcircuits and Semiconductors.
+6753,C.2.3.3 Aluminum Electrolytic Capacitors. Use of aluminum electrolytic capacitors.
+6754,Rationale: Elastomer seal allows evaporation of electrolyte under long term storage or use
+6755,conditions resulting in degradation of part. Use at high altitude or in a vacuum accelerates
+6756,Source: https://assist.dla.mil -- Downloaded: 2026-12-06T16:05Z
+6757,Check the source to verify that this is the current version before use.
+7001,C.3.4.1 Lead-free Tin Alloy.Tin alloy coatings and finishes with less than 3%
+7002,"Pb by weight that are internal and external to EEEE parts/components, related hardware, and"
+7003,mechanical surfaces. Plating over an existing pure tin or tin alloy coating or finish with less than
+7004,3% lead. Exceptions are tin-plated insulated electrical wire compliant to applicable military or
+7005,"ASTM standards, and lead-free tin finishes used in accordance with an approved tin control plan."
+7006,Source: https://assist.dla.mil -- Downloaded: 2026-12-06T16:05Z
+7094,C.3.4.10 SAE AMS-QQ-P-416 Type II Non-Compliant Cadmium Plating.
+7095,Cadmium plating not in accordance with SAE AMS-QQ-P-416 Type II (supplementary
+7096,chromate treatment).
+7097,"Rationale: Contamination concern, not an adequate corrosion resistance finish for most"
+7098,"applications without a treatment. Is considered an EPA toxic material. Cadmium will corrode, it"
+7099,acts as the sacrificial anode for the base metal. It requires a supplementary treatment and shall
+7100,also be overcoated with at least a primer for exterior applications. The use of Cadmium shall
+7101,state the type II that involves the supplementary treatment.
+7102,"C.3.4.11 Zinc or Zinc Alloys. Zinc or zinc alloys with greater than 20% zinc,"
+7103,including plating. If approved by the Government for specific applications zinc plating shall have
+7104,a Type II supplementary treatment.
+7105,Rationale: Zinc plating requires ASTM B633 Type II supplementary chromate treatment and
+7106,over-coat with at least a primer for exterior applications to provide adequate corrosion resistance
+7107,"and control of flaking contamination. Also see AMS 2417, AMS 2402 for cautions on corrosion"
+7108,"rate, volume of corrosion product, supplementary treatment and corrosion testing. When zinc"
+7109,"plating will be subsequently primed, zinc phosphate treatments may also provide acceptable"
+7110,protection. Brass alloys with greater than 20% zinc can provide acceptable corrosion risk when
