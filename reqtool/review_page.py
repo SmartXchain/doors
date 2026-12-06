@@ -1,6 +1,7 @@
 """Render the self-contained HTML review page."""
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 import json
@@ -17,13 +18,16 @@ def render_review_page(records: list[ReviewRecord], spec_name: str) -> str:
     if "</script" in script.lower():
         raise ValueError("review.js must not contain '</script'")
     areas = AREAS + sorted({r.area for r in records} - set(AREAS))
+    record_dicts = [r.model_dump() for r in records]
+    fingerprint = hashlib.sha256(json.dumps(record_dicts, sort_keys=True).encode("utf-8")).hexdigest()
     data = {
         "spec": spec_name,
+        "fingerprint": fingerprint,
         "columns": REVIEW_COLUMNS,
         "areas": areas,
         "types": TYPES,
         "statuses": STATUSES,
-        "records": [r.model_dump() for r in records],
+        "records": record_dicts,
     }
     # "<" escaped so no text can close the <script> element.
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")

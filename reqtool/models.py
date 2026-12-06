@@ -1,6 +1,8 @@
 """Core data models shared by every stage of the tool."""
 from __future__ import annotations
 
+from typing import Optional
+
 from pydantic import BaseModel
 
 REVIEW_COLUMNS: list[str] = [
@@ -26,10 +28,15 @@ class Requirement(BaseModel):
     lines: list[Row]
     rationale: list[Row] = []
     area: str = "Other"
+    id_row: Optional[int] = None   # row holding the section number, if not already in lines
+    sentence: str = ""             # sentence mode: the requirement sentence to translate
 
     @property
     def rows(self) -> list[int]:
-        return sorted(r.number for r in self.lines + self.rationale)
+        nums = {r.number for r in self.lines + self.rationale}
+        if self.id_row is not None:
+            nums.add(self.id_row)
+        return sorted(nums)
 
     @property
     def text(self) -> str:

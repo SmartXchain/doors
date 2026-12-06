@@ -12,7 +12,10 @@ def to_review_records(reqs: list[Requirement], translations: list[Translation]) 
     records = []
     for r in reqs:
         t = by_id[r.req_id]
-        source = "\n".join(f"{row.number}: {row.text}" for row in r.lines + r.rationale)
+        lines = [f"{row.number}: {row.text}" for row in r.lines + r.rationale]
+        if r.id_row is not None:
+            lines.insert(0, f"{r.id_row}: {r.req_id} {r.title}.")
+        source = "\n".join(lines)
         records.append(ReviewRecord(
             req_id=r.req_id, title=r.title, source_rows=format_rows(r.rows), source_text=source,
             area=r.area, type=t.type, translated_by=t.translated_by, code=t.code,
@@ -37,8 +40,11 @@ def _code_problems(code: str) -> list[str]:
     return problems
 
 
-def check_review(records: list[ReviewRecord]) -> list[str]:
+def check_review(records: list[ReviewRecord], current: list[ReviewRecord] | None = None) -> list[str]:
+    """Problems in a saved review. With `current` (a fresh run's records), also flag
+    sign-offs given against requirement text that has since changed."""
     messages: list[str] = []
+    now = {r.req_id: r for r in current} if current is not None else None
     for rec in records:
         problems = _code_problems(rec.code)
         if rec.status not in STATUSES:
@@ -47,5 +53,11 @@ def check_review(records: list[ReviewRecord]) -> list[str]:
             problems.append("status Reviewed but Reviewed by is empty")
         if rec.status == "Approved" and not rec.approved_by.strip():
             problems.append("status Approved but Approved by is empty")
+        if now is not None:
+            fresh = now.get(rec.req_id)
+            if fresh is None:
+                problems.append("not in the current requirement list")
+            elif fresh.source_text != rec.source_text and rec.status in ("Reviewed", "Approved"):
+                problems.append(f"source text changed since it was marked {rec.status}; review it again")
         messages += [f"{rec.req_id}: {p}" for p in problems]
     return messages

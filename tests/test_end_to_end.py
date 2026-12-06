@@ -9,7 +9,7 @@ def test_end_to_end_mil(tmp_path, capsys):
     assert main([str(FIXTURES / "mil_sample.csv"), "--profile", MIL_PROFILE, "--out", str(tmp_path)]) == 0
     names = sorted(p.name for p in tmp_path.iterdir())
     assert names == ["mil-std-11991c-coverage-report.csv", "mil-std-11991c-requirements-review-initial.csv",
-                     "mil-std-11991c-requirements-review.html"]
+                     "mil-std-11991c-requirements-review.html", "mil-std-11991c-unassigned-rows.csv"]
     recs = read_review_csv(tmp_path / "mil-std-11991c-requirements-review-initial.csv")
     zinc = next(r for r in recs if r.req_id == "C.3.4.11")
     assert 'material.pct["zinc"] > 20' in zinc.code
@@ -51,3 +51,24 @@ def test_check_review_exit_codes(tmp_path, capsys):
     saved.write_text(text, encoding="utf-8")
     assert main(["--check-review", str(saved)]) == 1
     assert "Approved by is empty" in capsys.readouterr().out
+
+
+def test_unassigned_count_printed(tmp_path, capsys):
+    main([str(FIXTURES / "mil_sample.csv"), "--profile", MIL_PROFILE, "--out", str(tmp_path)])
+    assert "rows not assigned to any requirement" in capsys.readouterr().out
+
+
+def test_check_review_against(tmp_path, capsys):
+    main([str(FIXTURES / "mil_sample.csv"), "--profile", MIL_PROFILE, "--out", str(tmp_path)])
+    initial = tmp_path / "mil-std-11991c-requirements-review-initial.csv"
+    saved = tmp_path / "saved.csv"
+    from reqtool.io_csv import write_review_csv
+    recs = read_review_csv(initial)
+    recs = [r.model_copy(update={"source_text": r.source_text.replace("Zinc or zinc", "Brass or zinc"),
+                                 "status": "Approved", "reviewed_by": "R", "approved_by": "J"})
+            if r.req_id == "C.3.4.11" else r for r in recs]
+    write_review_csv(saved, recs)
+    assert main(["--check-review", str(saved)]) == 0
+    capsys.readouterr()
+    assert main(["--check-review", str(saved), "--against", str(initial)]) == 1
+    assert "text changed" in capsys.readouterr().out

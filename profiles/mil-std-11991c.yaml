@@ -7,8 +7,9 @@ mode: numbered
 #   "4.4.1 Procurement. Documented procedures..."   "C.3.4.1 Lead-free Tin Alloy.Tin alloy..."
 id_regex: '^(?P<id>(?:\d+|[A-F])(?:\.\d+)+)\.?\s+(?P<title>[A-Z][^.]{0,120}?)\.\s*(?P<rest>.*)$'
 
-# All-caps headings end the current requirement and are not kept: "B.1 SCOPE", "4 GENERAL REQUIREMENTS"
-heading_regex: '^(?:\d+|[A-F](?:\.\d+)?)(?:\.\d+)*\s+[A-Z][A-Z0-9 ,&/()-]+$'
+# All-caps headings end the current requirement and are not kept: "B.1 SCOPE", "4 GENERAL REQUIREMENTS".
+# Needs a word of 3+ capitals, so table rows such as "A B C D E 1/" or "A WC" are not mistaken for headings.
+heading_regex: '^(?:\d+|[A-F](?:\.\d+)?)(?:\.\d+)*\s+(?=[A-Z0-9 ,&/()-]*[A-Z]{3})[A-Z][A-Z0-9 ,&/()-]+$'
 
 # Lettered sub-items that carry their own title become their own requirement
 # ("a. Fastening of soft materials. The mounting..." -> 5.2.17.8.a).

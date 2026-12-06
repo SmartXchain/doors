@@ -7,12 +7,15 @@
 #             lower   -> lowercase
 #             element -> lowercase, then chemical symbols to names (Pb -> lead)
 # requires_lemmas: the requirement must contain these word roots (derate, derated, derating -> derate)
+# no_finite_verb: these groups must not contain a verb like "is", "requires", "shall"
+# allowed:   group value must be in a vocabulary list (elements = lead, tin, zinc, ...)
 # Field names must exist in reqtool/vocabulary.py.
 
 - id: PROHIBIT_USE
   kind: data
   regex: '(?i)^use of (?P<item>[^.;]+?)\.?$'
   normalize: {item: lemma}
+  no_finite_verb: [item]
   fields:
     applies_to: '["part", "material"]'
     fail_if: 'part.type == "{item}" or material.name == "{item}"'
@@ -21,6 +24,7 @@
   kind: data
   regex: '(?i)(?:greater|more) than (?P<value>\d+(?:\.\d+)?)\s*% (?P<element>[a-z]+)'
   normalize: {element: element}
+  allowed: {element: elements}
   fields:
     applies_to: '["material", "plating"]'
     fail_if: 'material.pct["{element}"] > {value}'
@@ -29,6 +33,7 @@
   kind: data
   regex: '(?i)less than (?P<value>\d+(?:\.\d+)?)\s*%\s*(?P<element>[a-z]+)'
   normalize: {element: element}
+  allowed: {element: elements}
   fields:
     applies_to: '["material", "plating"]'
     fail_if: 'material.pct["{element}"] < {value}'

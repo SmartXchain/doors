@@ -39,13 +39,39 @@ test("mergeLoaded takes editable fields and reports unmatched", () => {
     { req_id: "B", source_text: "orig B", code: "c2", status: "Draft" },
   ];
   const loaded = [
-    { req_id: "A", source_text: "changed", code: "new", status: "Approved", approved_by: "J" },
+    { req_id: "A", source_text: "orig A", code: "new", status: "Approved", approved_by: "J" },
     { req_id: "Z", code: "zz" },
   ];
   const { records, unmatched } = R.mergeLoaded(current, loaded);
   assert.equal(records[0].code, "new");
   assert.equal(records[0].status, "Approved");
   assert.equal(records[0].source_text, "orig A");
+  assert.equal(records[0].approved_by, "J");
   assert.equal(records[1].code, "c2");
   assert.deepEqual(unmatched, ["Z"]);
+});
+
+test("mergeLoaded resets sign-off when source text changed", () => {
+  const current = [{ req_id: "A", source_text: "1: new", code: "c", status: "Draft", notes: "" }];
+  const loaded = [{ req_id: "A", source_text: "1: old", code: "old code", status: "Approved",
+                    reviewed_by: "R", reviewed_date: "d", approved_by: "J", approved_date: "d", notes: "n" }];
+  const { records, changed } = R.mergeLoaded(current, loaded);
+  assert.equal(records[0].status, "Draft");
+  assert.equal(records[0].approved_by, "");
+  assert.equal(records[0].code, "c");
+  assert.equal(records[0].notes, "n");
+  assert.deepEqual(changed, ["A"]);
+});
+
+test("backupUsable only for the same page data", () => {
+  assert.equal(R.backupUsable({ fingerprint: "abc", records: [] }, "abc"), true);
+  assert.equal(R.backupUsable({ fingerprint: "old", records: [] }, "abc"), false);
+  assert.equal(R.backupUsable({ records: [] }, "abc"), false);
+});
+
+test("statusAfterNameChange drops status when its name is cleared", () => {
+  assert.equal(R.statusAfterNameChange({ status: "Approved", approved_by: "", reviewed_by: "R" }), "Reviewed");
+  assert.equal(R.statusAfterNameChange({ status: "Approved", approved_by: "", reviewed_by: "" }), "Draft");
+  assert.equal(R.statusAfterNameChange({ status: "Reviewed", reviewed_by: "" }), "Draft");
+  assert.equal(R.statusAfterNameChange({ status: "Approved", approved_by: "J" }), "Approved");
 });

@@ -36,3 +36,11 @@ def test_spec_name_escaped():
 def test_page_is_complete_document():
     assert HTML.startswith("<!DOCTYPE html>")
     assert "function csvParse" in HTML
+
+
+def test_fingerprint_embedded():
+    data = _data(HTML)
+    assert len(data["fingerprint"]) == 64
+    assert _data(render_review_page(RECS, "acme <spec>"))["fingerprint"] == data["fingerprint"]
+    other = [RECS[0].model_copy(update={"code": "x"})]
+    assert _data(render_review_page(other, "acme <spec>"))["fingerprint"] != data["fingerprint"]

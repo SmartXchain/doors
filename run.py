@@ -3,7 +3,7 @@
 
   python run.py SPEC.csv [--profile PROFILE.yaml] [--out DIR]
   python run.py SPEC.csv --suggest-profile
-  python run.py --check-review SAVED.csv
+  python run.py --check-review SAVED.csv [--against INITIAL.csv]
 
 Runs entirely on this machine; it never opens a network connection.
 """
@@ -25,6 +25,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="output folder; default: out/<spec name>/")
     p.add_argument("--suggest-profile", action="store_true", help="print a draft profile for SPEC and stop")
     p.add_argument("--check-review", metavar="SAVED_CSV", help="check a saved review CSV and stop")
+    p.add_argument("--against", metavar="INITIAL_CSV",
+                   help="with --check-review: flag sign-offs whose source text differs from this fresh run")
     return p
 
 
@@ -35,7 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     from reqtool.review import check_review
 
     if args.check_review:
-        problems = check_review(read_review_csv(Path(args.check_review)))
+        current = read_review_csv(Path(args.against)) if args.against else None
+        problems = check_review(read_review_csv(Path(args.check_review)), current=current)
         for msg in problems:
             print(msg)
         print(f"{len(problems)} problem(s) found" if problems else "OK")
@@ -51,7 +54,9 @@ def main(argv: list[str] | None = None) -> int:
         print(suggest_profile(rows, spec_path.stem), end="")
         return 0
 
-    from reqtool.build_requirements import build_requirements
+    import csv
+
+    from reqtool.build_requirements import segment
     from reqtool.coverage import coverage_summary, coverage_table, pattern_counts, write_coverage_csv
     from reqtool.patterns import load_patterns
     from reqtool.profile import load_profile
@@ -64,8 +69,10 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.out) if args.out else Path("out") / name
     out.mkdir(parents=True, exist_ok=True)
 
-    reqs = build_requirements(rows, profile)
-    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS))
+    seg = segment(rows, profile)
+    reqs = seg.requirements
+    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS),
+                                   requirement_words=profile.requirement_words)
     translations = [translator.translate(r) for r in reqs]
     records = to_review_records(reqs, translations)
 
@@ -74,7 +81,16 @@ def main(argv: list[str] | None = None) -> int:
     write_review_csv(out / f"{name}-requirements-review-initial.csv", records)
     (out / f"{name}-requirements-review.html").write_text(render_review_page(records, name), encoding="utf-8")
 
+    unassigned_path = out / f"{name}-unassigned-rows.csv"
+    with open(unassigned_path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["Row", "Text"])
+        w.writerows([r.number, r.text] for r in seg.unassigned)
+
     print(coverage_summary(table, counts))
+    if profile.mode == "numbered" and seg.mode_used == "sentence":
+        print("No section numbers matched the profile, so each shall/must/will sentence became a requirement.")
+    print(f"{len(seg.unassigned)} rows not assigned to any requirement: check {unassigned_path.name}")
     print(f"Wrote {len(records)} requirements to {out}/")
     return 0
 

@@ -20,6 +20,11 @@ class Pattern(BaseModel):
     regex: str
     requires_lemmas: list[str] = []
     normalize: dict[str, Literal["lemma", "lower", "element"]] = {}
+    # Groups whose text must not contain a finite verb or modal ("is", "requires", "shall"):
+    # keeps "Use of X is optional" from reading as a prohibition of X.
+    no_finite_verb: list[str] = []
+    # Groups whose (normalized) value must be in a named vocabulary set, e.g. {element: elements}.
+    allowed: dict[str, Literal["elements"]] = {}
     fields: dict[str, str]
 
     def compiled(self) -> re.Pattern:
@@ -33,9 +38,9 @@ def _validate(p: Pattern, source: Path) -> None:
     except re.error as exc:
         raise ValueError(f"{where}: invalid regex: {exc}") from None
     groups = set(rx.groupindex)
-    for key in p.normalize:
+    for key in list(p.normalize) + p.no_finite_verb + list(p.allowed):
         if key not in groups:
-            raise ValueError(f"{where}: normalize names {key!r}, which is not a regex group")
+            raise ValueError(f"{where}: {key!r} is not a regex group")
     for name, expr in p.fields.items():
         for ph in PLACEHOLDER.findall(expr):
             if ph not in groups:

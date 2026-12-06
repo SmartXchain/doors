@@ -45,6 +45,15 @@ ELEMENT_ALIASES: dict[str, str] = {
     "pb": "lead", "sn": "tin", "zn": "zinc", "cd": "cadmium", "ag": "silver", "au": "gold",
 }
 
+# Element names a percentage rule may name (after ELEMENT_ALIASES).
+ELEMENTS: frozenset[str] = frozenset({
+    "lead", "tin", "zinc", "cadmium", "silver", "gold", "copper", "nickel", "aluminum", "aluminium",
+    "magnesium", "mercury", "chromium", "beryllium", "titanium", "iron", "bismuth", "antimony",
+    "indium", "palladium", "platinum", "cobalt", "manganese", "molybdenum", "tungsten", "carbon",
+    "silicon", "phosphorus", "sulfur", "selenium", "tellurium", "lithium", "arsenic",
+})
+NAMED_SETS: dict[str, frozenset[str]] = {"elements": ELEMENTS}
+
 _ALLOWED_NODES = (
     ast.Expression, ast.Constant, ast.List, ast.Tuple, ast.Load, ast.BoolOp, ast.And, ast.Or,
     ast.UnaryOp, ast.Not, ast.USub, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt,

@@ -60,3 +60,11 @@ def test_header_is_review_columns(tmp_path):
     p = tmp_path / "r.csv"
     write_review_csv(p, RECORDS[:1])
     assert p.read_text(encoding="utf-8-sig").splitlines()[0] == ",".join(REVIEW_COLUMNS)
+
+
+def test_check_review_against_current_text():
+    saved = [ReviewRecord(req_id="A", source_text="1: old words", code='manual("A")',
+                          status="Approved", reviewed_by="r", approved_by="a")]
+    current = [ReviewRecord(req_id="A", source_text="1: new words", code='manual("A")')]
+    msgs = check_review(saved, current=current)
+    assert msgs and "text changed" in msgs[0]

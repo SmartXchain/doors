@@ -95,3 +95,43 @@ def test_derate_factor_beats_table():
 def test_derate_requires_lemma():
     t = T.translate(req("Values are listed in TABLE A-IV."))
     assert t.translated_by == "manual"
+
+
+# --- Final review fixes -------------------------------------------------------
+def test_permission_is_not_a_prohibition():
+    assert T.translate(req("Use of double emulsion film is optional.")).code == 'manual("X.1")'
+    assert T.translate(req("Use of these wires in any other application requires prior approval.")).code \
+        == 'manual("X.1")'
+
+
+def test_participle_item_still_prohibited():
+    t = T.translate(req("Use of non-hermetically sealed plastic film capacitors."))
+    assert t.translated_by == "PROHIBIT_USE"
+
+
+def test_percent_needs_a_real_element():
+    assert T.translate(req("Failure rate shall not exceed 0.1% per 1000 hours.")).translated_by.startswith("manual")
+
+
+def test_earlier_sentence_wins():
+    t = T.translate(req("Silver-plated wire that has less than 40 micro inches of silver. "
+                        "Store spools at less than 50% moisture."))
+    assert t.translated_by.startswith("MIN_THICKNESS")
+
+
+def test_partial_translation_flagged():
+    t = T.translate(req("Use of lead. The supplier shall keep records of every lot."))
+    assert t.translated_by == "PROHIBIT_USE+PARTIAL"
+    assert "# NOTE" in t.code
+    ast.parse(t.code, mode="eval")
+
+
+def test_newline_in_capture_is_valid_python():
+    t = T.translate(req('Use of 12" connectors\nand widgets.'))
+    ast.parse(t.code, mode="eval")
+
+
+def test_sentence_mode_uses_sentence():
+    r = Requirement(req_id="S-0001", title="t", sentence="Use of vacuum tubes.",
+                    lines=[Row(number=1, text="Blah. Use of vacuum"), Row(number=2, text="tubes. More.")])
+    assert T.translate(r).translated_by == "PROHIBIT_USE"

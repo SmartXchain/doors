@@ -81,8 +81,8 @@ def test_sentence_mode():
     assert [r.req_id for r in reqs] == ["S-0001", "S-0002"]
     assert reqs[0].rows == [10, 11]
     assert reqs[1].rows == [11, 12]
-    assert reqs[0].text == "The supplier shall use red paint."
-    assert reqs[1].text == "Parts must be labelled."
+    assert reqs[0].sentence == "The supplier shall use red paint."
+    assert reqs[1].sentence == "Parts must be labelled."
 
 
 def test_titled_subitems_split():
@@ -97,3 +97,58 @@ def test_titled_subitems_split():
     assert [x.number for x in reqs[1].lines] == [2, 3, 4]
     assert reqs[1].title == "Fastening of soft materials"
     assert reqs[2].area == MIL.area_for("5.2.17.8")
+
+
+# --- Final review fixes -------------------------------------------------------
+import re
+
+from reqtool.build_requirements import segment
+
+
+def test_rows_after_heading_reported_unassigned():
+    rows = [Row(number=1, text="A.1.1 Thing. Parts shall be red."),
+            Row(number=2, text="B.1 SCOPE"),
+            Row(number=3, text="more words shall stay")]
+    seg = segment(rows, MIL)
+    assert [r.number for r in seg.unassigned] == [3]
+
+
+def test_title_only_with_rationale_reported():
+    rows = [Row(number=1, text="C.2.2 Heading Only."), Row(number=2, text="Rationale: keep me.")]
+    seg = segment(rows, MIL)
+    assert seg.requirements == [] and [r.number for r in seg.unassigned] == [2]
+
+
+def test_table_rows_are_not_headings():
+    rx = re.compile(MIL.heading_regex)
+    assert not rx.match("A B C D E 1/") and not rx.match("A WC")
+    assert rx.match("B.1 SCOPE") and rx.match("4 GENERAL REQUIREMENTS")
+
+
+def test_every_kept_row_accounted_for():
+    rows = read_rows(ROOT / "mil-std-11991.csv")
+    seg = segment(rows, MIL)
+    furniture = [re.compile(x) for x in MIL.remove_regexes + [MIL.toc_regex]]
+    heading = re.compile(MIL.heading_regex)
+    used = {n for r in seg.requirements for n in r.rows}
+    used |= {r.number for r in seg.unassigned} | {r.number for r in seg.skipped}
+    used |= {r.number for r in seg.headings}
+    for row in rows:
+        if any(f.search(row.text) for f in furniture) or heading.match(row.text):
+            continue
+        assert row.number in used, row
+
+
+def test_generic_profile_falls_back_to_sentences():
+    generic = load_profile(ROOT / "profiles" / "generic.yaml")
+    rows = [Row(number=1, text="The unit shall weigh"), Row(number=2, text="less than 5 kg. The paint is green.")]
+    seg = segment(rows, generic)
+    assert seg.mode_used == "sentence"
+    assert [r.req_id for r in seg.requirements] == ["S-0001"]
+
+
+def test_sentence_mode_keeps_original_row_text():
+    rows = [Row(number=1, text="The unit shall weigh"), Row(number=2, text="less than 5 kg. The paint is green.")]
+    req = build_requirements(rows, Profile(name="s", mode="sentence"))[0]
+    assert [x.text for x in req.lines] == ["The unit shall weigh", "less than 5 kg. The paint is green."]
+    assert req.sentence == "The unit shall weigh less than 5 kg."

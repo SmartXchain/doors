@@ -63,21 +63,48 @@ function codeLooksValid(code) {
   return !inStr && stack.length === 0;
 }
 
+var SIGN_OFF = ["status", "reviewed_by", "reviewed_date", "approved_by", "approved_date"];
+
+/* Take the reviewer's edits from a saved file, matched by req_id.
+   If the requirement's source text changed since the file was saved, the old
+   code and sign-off do not carry over (they were given against other words):
+   only notes and categories are kept, and the id is listed in `changed`. */
 function mergeLoaded(current, loaded) {
   var byId = {};
   loaded.forEach(function (r) { byId[r.req_id] = r; });
-  var seen = {};
+  var seen = {}, changed = [];
   var records = current.map(function (rec) {
     var src = byId[rec.req_id];
     if (!src) return rec;
     seen[rec.req_id] = true;
     var copy = Object.assign({}, rec);
+    var textChanged = src.source_text !== undefined && src.source_text !== rec.source_text;
+    if (textChanged) {
+      changed.push(rec.req_id);
+      ["notes", "categories", "area"].forEach(function (k) { if (src[k] !== undefined) copy[k] = src[k]; });
+      SIGN_OFF.forEach(function (k) { copy[k] = k === "status" ? "Draft" : ""; });
+      return copy;
+    }
     EDITABLE.forEach(function (k) { if (src[k] !== undefined) copy[k] = src[k]; });
     return copy;
   });
   var unmatched = loaded.map(function (r) { return r.req_id; })
     .filter(function (id) { return !seen[id]; });
-  return { records: records, unmatched: unmatched };
+  return { records: records, unmatched: unmatched, changed: changed };
+}
+
+/* A browser backup applies only to the exact page it was made from. */
+function backupUsable(backup, fingerprint) {
+  return !!backup && backup.fingerprint === fingerprint && Array.isArray(backup.records);
+}
+
+/* Status to keep after a sign-off name changes: clearing the name steps it back. */
+function statusAfterNameChange(rec) {
+  if (rec.status === "Approved" && !(rec.approved_by || "").trim()) {
+    return (rec.reviewed_by || "").trim() ? "Reviewed" : "Draft";
+  }
+  if (rec.status === "Reviewed" && !(rec.reviewed_by || "").trim()) return "Draft";
+  return rec.status;
 }
 
 function today() {
@@ -88,7 +115,8 @@ function today() {
 
 if (typeof module !== "undefined") {
   module.exports = { csvParse: csvParse, csvFormat: csvFormat, statusError: statusError,
-                     codeLooksValid: codeLooksValid, mergeLoaded: mergeLoaded, EDITABLE: EDITABLE };
+                     codeLooksValid: codeLooksValid, mergeLoaded: mergeLoaded, EDITABLE: EDITABLE,
+                     backupUsable: backupUsable, statusAfterNameChange: statusAfterNameChange };
 }
 
 /* ---------------- Browser page ---------------- */
@@ -128,7 +156,8 @@ function initPage() {
         EDITABLE.forEach(function (k) { o[k] = r[k]; });
         return o;
       });
-      localStorage.setItem(KEY, JSON.stringify({ at: new Date().toISOString(), records: slim }));
+      localStorage.setItem(KEY, JSON.stringify({ at: new Date().toISOString(), fingerprint: DATA.fingerprint,
+                                                 records: slim }));
     } catch (e) { /* storage may be unavailable for file:// pages in some browsers */ }
   }
 
@@ -209,7 +238,15 @@ function initPage() {
         var d = document.querySelector('[data-date="' + dateField + '"]');
         if (d && openId === r.req_id) d.value = r[dateField];
       }
-      rowErr.textContent = statusError(r) || "";
+      var next = statusAfterNameChange(r);
+      if (next !== r.status) {
+        rowErr.textContent = "Status set back to " + next + " because " + label + " is empty";
+        r.status = next;
+        var sel = inp.closest("tr").querySelector("select");
+        if (sel) sel.value = next;
+      } else {
+        rowErr.textContent = statusError(r) || "";
+      }
       markDirty();
     };
     return inp;
@@ -323,6 +360,7 @@ function initPage() {
     var a = el("a", { href: URL.createObjectURL(blob), download: DATA.spec + "-requirements-review-" + today() + ".csv" });
     document.body.appendChild(a); a.click(); a.remove();
     dirty = false;
+    try { localStorage.removeItem(KEY); } catch (e) {}
     updateCounts();
     notice(problems.length ? "Saved. Missing sign-off names on: " + problems.join(", ") : "Saved.",
            problems.length ? "warn" : "info");
@@ -348,8 +386,10 @@ function initPage() {
       backup();
       render();
       notice("Loaded " + (loaded.length - res.unmatched.length) + " reviewed requirements from " + file.name + "." +
+        (res.changed.length ? " Text changed since that file was saved, so code and sign-off were NOT carried over (review again): "
+          + res.changed.join(", ") + "." : "") +
         (res.unmatched.length ? " Not found in this page (left out): " + res.unmatched.join(", ") : ""),
-        res.unmatched.length ? "warn" : "info");
+        res.unmatched.length || res.changed.length ? "warn" : "info");
     };
     reader.readAsText(file, "utf-8");
   }
@@ -358,8 +398,14 @@ function initPage() {
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { return; }
     if (!raw) return;
-    var saved = JSON.parse(raw);
-    var res = mergeLoaded(records, saved.records || []);
+    var saved = null;
+    try { saved = JSON.parse(raw); } catch (e) { saved = null; }
+    if (!backupUsable(saved, DATA.fingerprint)) {
+      notice("Found unsaved edits in this browser from a different version of this page. They were not applied. "
+             + "Use Load with a saved CSV instead.", "warn");
+      return;
+    }
+    var res = mergeLoaded(records, saved.records);
     records = res.records;
     dirty = true;
     notice("Restored your unsaved edits from this browser (" + saved.at + "). Save to keep them in a file.", "warn");
