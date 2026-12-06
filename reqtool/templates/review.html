@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requirement review — __SPEC_NAME__</title>
+<style>
+  :root {
+    --ink: #1d2330; --muted: #5b6475; --line: #d9dde4; --soft: #f4f6f9; --paper: #fff;
+    --accent: #2f5d8a; --warn-bg: #fdf0d5; --warn-ink: #7a4f00; --err: #a3271c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", Arial, sans-serif; color: var(--ink); background: var(--soft); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--paper); border-bottom: 1px solid var(--line); padding: 12px 20px; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h1 small { font-weight: 400; color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .bar input[type=search] { flex: 1 1 260px; }
+  input, select, textarea, button { font: inherit; color: inherit; }
+  input[type=text], input[type=search], input[type=date], select, textarea {
+    border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; background: var(--paper); }
+  textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  button { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+  button.secondary { background: var(--paper); color: var(--accent); }
+  button.link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0 0 0 12px; }
+  #counts { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  .notice { margin-top: 8px; padding: 6px 10px; border-radius: 4px; }
+  .notice.info { background: #e4eef8; }
+  .notice.warn { background: var(--warn-bg); color: var(--warn-ink); }
+  .notice.hidden { display: none; }
+  main { padding: 12px 20px 40px; }
+  table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); }
+  th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted);
+       background: #eef1f5; padding: 7px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+  td { padding: 6px 8px; border-bottom: 1px solid #e8ebf0; vertical-align: top; }
+  tr.main { cursor: pointer; }
+  tr.main:hover, tr.main.open { background: #f7f9fc; }
+  tr.main:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+  td.rows, td.by { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
+  td input[type=text] { width: 100%; min-width: 110px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .p-data { background: #dff1e4; color: #1f6b35; }
+  .p-ev { background: var(--warn-bg); color: var(--warn-ink); }
+  .p-man { background: #f6dedb; color: var(--err); }
+  .row-err, .warn { color: var(--err); font-size: 12px; }
+  tr.detail td { background: #fafbfd; padding: 12px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); margin-bottom: 4px; }
+  .source { background: var(--soft); border-left: 3px solid #8a93a5; padding: 8px 10px; max-height: 420px; overflow: auto; }
+  .src-line { margin: 1px 0; }
+  .src-line .ln { display: inline-block; min-width: 44px; color: #8a93a5; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+  .src-line.rationale { color: var(--muted); font-style: italic; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+  .field { display: block; }
+  .field > span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
+  .field input, .field select { width: 100%; }
+  @media (max-width: 900px) { .detail-grid, .meta { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Requirement review <small>— __SPEC_NAME__</small></h1>
+  <div class="bar">
+    <input type="search" id="search" placeholder="Search number, title, text or code" aria-label="Search">
+    <select id="f-area" aria-label="Filter by area"></select>
+    <select id="f-type" aria-label="Filter by type"></select>
+    <select id="f-status" aria-label="Filter by status"></select>
+    <select id="f-by" aria-label="Filter by pattern"></select>
+    <button type="button" id="save">Save</button>
+    <button type="button" id="load" class="secondary">Load</button>
+    <button type="button" id="discard" class="secondary">Discard browser backup</button>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
+  </div>
+  <div id="counts"></div>
+  <div id="notice" class="notice hidden"></div>
+</header>
+<main>
+  <table>
+    <thead><tr>
+      <th>Requirement</th><th>Rows</th><th>Area</th><th>Type</th><th>Translated by</th>
+      <th>Status</th><th>Reviewed by</th><th>Approved by</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+__SCRIPT__
+</script>
+</body>
+</html>
