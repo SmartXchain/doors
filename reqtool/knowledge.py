@@ -39,6 +39,16 @@ class Knowledge(BaseModel):
         """Replace the words of the named strengths and remove those words from all others."""
         if not strength_words:
             return self
+        known = {s.name for s in self.strengths}
+        unknown = sorted(set(strength_words) - known)
+        if unknown:
+            raise ValueError(f"strength_words: unknown strength {', '.join(unknown)} "
+                             f"(use {', '.join(s.name for s in self.strengths)})")
+        if "Mandatory" in strength_words:
+            kept = {w.lower() for w in strength_words["Mandatory"]}
+            missing = [w for w in ("shall", "must") if w not in kept]
+            if missing:
+                raise ValueError(f"strength_words: Mandatory must keep {' and '.join(missing)}")
         moved = {w.lower() for words in strength_words.values() for w in words}
         new = []
         for s in self.strengths:
@@ -221,9 +231,12 @@ def classify_all(reqs, kb: Knowledge, document_kind: str = "specification",
                 line_sents.append([s, st])
                 if any(_rx(c).search(s) for c in imp_cues):
                     imperative = True
-            # A list line with no requirement word of its own takes the lead-in's strength;
-            # a line with its own word ("may", "should") keeps it.
-            if inherited == "Mandatory" and line_sents and all(st == "Descriptive" for _, st in line_sents):
+            # A list line under a "shall ... the following:" lead-in is Mandatory. If the line has a
+            # weaker word of its own ("may", "should"), it stays Mandatory and is flagged for the engineer.
+            if inherited == "Mandatory" and line_sents and all(st != "Mandatory" for _, st in line_sents):
+                weaker = sorted({st for _, st in line_sents if st != "Descriptive"}, key=_rank)
+                if weaker:
+                    flags.append(f"lead-in says 'shall'; item says {'/'.join(weaker)}; confirm it is a requirement")
                 for item in line_sents:
                     item[1] = "Mandatory"
             for s, st in line_sents:
@@ -244,9 +257,12 @@ def classify_all(reqs, kb: Knowledge, document_kind: str = "specification",
         if section and section.get("strength_cap"):
             cap = section["strength_cap"]
             if strength == "Mandatory":
+                # Not dropped: a "shall" where none belongs becomes a Recommendation to adopt or justify.
                 source = raw.get("sections", {}).get("shall_not_allowed_source", "")
-                flags.append(f"'shall' in section {top} ({section.get('name', '')}) is not allowed"
+                flags.append(f"'shall' in section {top} ({section.get('name', '')}) where requirements do not "
+                             "normally belong; adopt it as a requirement or justify"
                              + (f" ({source})" if source else ""))
+                cap = "Recommended"
         elif top in appendix_caps:
             cap = appendix_caps[top]
             if strength == "Mandatory":

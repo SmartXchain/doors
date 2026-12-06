@@ -37,7 +37,7 @@
       <h2 class="h6 text-uppercase text-muted">Original text <span class="text-lowercase">(rows {{ req.source_rows }}, read-only)</span></h2>
       <div class="bg-light border-start border-3 p-2" style="max-height: 32rem; overflow:auto">
         {% for line in source_lines %}
-          <div class="src-line{% if line.rationale %} rationale{% endif %}"><span class="ln">{{ line.number }}</span>{{ line.text|highlight_strength }}</div>
+          <div class="src-line{% if line.rationale %} rationale{% endif %}"><span class="ln">{{ line.number }}</span>{{ line.text|highlight_strength:kb }}</div>
         {% endfor %}
       </div>
       <p class="small text-muted mt-2 mb-0">Translated by <code>{{ req.translated_by }}</code>

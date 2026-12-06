@@ -81,7 +81,10 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
     rows = read_upload(data, file_name)
     profile = load_profile(PROFILES_DIR / f"{profile_name}.yaml")
     seg = segment(rows, profile)
-    kb = profile.knowledge(load_knowledge())
+    try:
+        kb = profile.knowledge(load_knowledge())
+    except ValueError as exc:
+        raise UploadError(f"Profile {profile_name!r}: {exc}") from None
     classes = classify_all(seg.requirements, kb, profile.document_kind, heading_map(seg.headings))
     translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS), kb=kb)
     translations = [translator.translate(r, c) for r, c in zip(seg.requirements, classes)]
@@ -200,15 +203,28 @@ def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_b
     return problems
 
 
-def approve_informational(spec: Specification, approved_by: str) -> tuple[list[str], list[str]]:
-    """Approve every Reviewed Informational item whose reviewer is someone else.
+def spec_knowledge(spec: Specification):
+    """The knowledge base as this spec's profile sees it (its strength_words applied)."""
+    kb = load_knowledge()
+    path = PROFILES_DIR / f"{spec.profile}.yaml"
+    if path.exists():
+        try:
+            return load_profile(path).knowledge(kb)
+        except ValueError:
+            pass
+    return kb
 
+
+def approve_informational(spec: Specification, approved_by: str, ids: list[str]) -> tuple[list[str], list[str]]:
+    """Approve the listed Reviewed Informational items whose reviewer is someone else.
+
+    Only ids that were listed on the page and are still eligible are approved.
     Returns (approved ids, skipped ids: same person as the reviewer)."""
     from reqtool.review import same_person
 
     approved, skipped = [], []
     today = datetime.date.today()
-    for req in eligible_informational(spec):
+    for req in eligible_informational(spec).filter(req_id__in=ids):
         if same_person(approved_by, req.reviewed_by):
             skipped.append(req.req_id)
             continue
@@ -219,7 +235,10 @@ def approve_informational(spec: Specification, approved_by: str) -> tuple[list[s
 
 
 def eligible_informational(spec: Specification):
-    return spec.requirements.filter(type="Informational", status="Reviewed").order_by("order")
+    """Reviewed Informational items with nothing to read: Not applicable decisions (their
+    justification) and flagged items are approved one at a time."""
+    return (spec.requirements.filter(type="Informational", status="Reviewed", applicability="Applicable", flags="")
+            .order_by("order"))
 
 
 def code_hash(code: str) -> str:

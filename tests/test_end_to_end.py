@@ -82,4 +82,4 @@ def test_full_mil_file_checks(tmp_path, capsys):
     assert main(["--check-review", str(review)]) == 0
     recs = read_review_csv(review)
     assert {r.strength for r in recs} >= {"Mandatory", "Descriptive"}
-    assert all(r.kb_version == "7" for r in recs)
+    assert all(r.kb_version == "8" for r in recs)

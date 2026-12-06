@@ -15,7 +15,7 @@ from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import (UploadError, approve_informational, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
+from reviews.services import (UploadError, approve_informational, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
                               spec_summary)
 
 
@@ -45,10 +45,9 @@ def upload(request):
     return render(request, "reviews/upload.html", {"form": form, "error": error})
 
 
-def _strength_rows():
-    from reqtool.knowledge import load_knowledge
+def _strength_rows(kb):
     return [{"name": s.name, "meaning": s.meaning, "source": s.source, "terms": s.phrases + s.words}
-            for s in load_knowledge().strengths]
+            for s in kb.strengths]
 
 
 def _kc_help() -> str:
@@ -73,7 +72,7 @@ def spec_detail(request, pk):
         rows.append({"req": r, "evidence": r.test_evidence()})
     return render(request, "reviews/spec_detail.html", {
         "spec": spec, "summary": spec_summary(spec), "rows": rows, "filters": f,
-        "strengths": _strength_rows(),
+        "strengths": _strength_rows(spec_knowledge(spec)),
         "areas": AREAS, "types": TYPES, "statuses": STATUSES,
         "notes_form": NotesForm(initial={"notes": spec.notes}), "filtered": any(f.values()),
     })
@@ -164,6 +163,7 @@ def requirement(request, pk, req_id):
     req = _get_req(pk, req_id)
     siblings = list(req.spec.requirements.values_list("req_id", flat=True))
     i = siblings.index(req.req_id)
+    kb = spec_knowledge(req.spec)
     context = {
         "spec": req.spec, "req": req, "source_lines": _source_lines(req.source_text),
         "prev_id": siblings[i - 1] if i > 0 else None,
@@ -177,7 +177,7 @@ def requirement(request, pk, req_id):
             "key_characteristic": req.key_characteristic, "kc_note": req.kc_note, "kc_owner": req.kc_owner,
             "deliverable": req.deliverable}),
         "evidence": req.test_evidence(),
-        "strengths": _strength_rows(), "kc_help": _kc_help(),
+        "strengths": _strength_rows(kb), "kc_help": _kc_help(), "kb": kb,
         "code_hash": code_hash(req.code),
     }
     context.update(_test_panel_context(req))
@@ -316,7 +316,7 @@ def approve_informational_view(request, pk):
         if not name:
             messages.error(request, "Not saved: Approved by is required")
             return redirect("approve_informational", pk=pk)
-        approved, skipped = approve_informational(spec, name)
+        approved, skipped = approve_informational(spec, name, request.POST.getlist("ids"))
         messages.success(request, f"Approved {len(approved)} informational items as {name}.")
         if skipped:
             messages.warning(request, f"Skipped {len(skipped)} item(s) you reviewed yourself (independent approval "

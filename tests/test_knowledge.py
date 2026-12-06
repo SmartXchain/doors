@@ -1,3 +1,4 @@
+import pytest
 import csv
 import hashlib
 from pathlib import Path
@@ -22,7 +23,7 @@ def test_fixture_strengths():
 
 def test_loads_version_and_fingerprint():
     k = kb()
-    assert k.version == 7
+    assert k.version == 8
     assert k.sha256 == hashlib.sha256(DEFAULT_KB.read_bytes()).hexdigest()
 
 
@@ -52,3 +53,15 @@ def test_preferred_is_recommended():
     k = kb()
     assert sentence_strength("Planetary or epicyclic gearing is preferred to worm gearing.", k) == "Recommended"
     assert sentence_strength("Stainless springs are preferred where conductivity is not needed.", k) == "Recommended"
+
+
+def test_override_unknown_strength_rejected():
+    with pytest.raises(ValueError, match="unknown strength"):
+        load_knowledge().with_overrides({"mandatory": ["shall", "must", "will"]})
+
+
+def test_override_cannot_drop_shall_or_must():
+    with pytest.raises(ValueError, match="shall"):
+        load_knowledge().with_overrides({"Mandatory": ["will"]})
+    kb = load_knowledge().with_overrides({"Mandatory": ["shall", "must", "will"]})
+    assert "will" not in kb.strength("Declarative").words

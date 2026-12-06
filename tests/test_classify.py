@@ -48,9 +48,21 @@ def test_imperative_steps_mandatory():
 
 
 def test_section_6_shall_capped_and_flagged():
+    # A "shall" where the document type says no requirements belong is not dropped:
+    # it becomes a Recommendation the engineer must adopt or justify.
     c = one(req("6.2", "The contractor shall note this."), kind="standard")
-    assert c.strength == "Descriptive"
+    assert c.strength == "Recommended"
     assert any("section 6" in f for f in c.flags)
+
+
+def test_section_2_shall_in_specification_not_informational():
+    c = one(req("2.1", "The housing shall be made of aluminum."))
+    assert c.strength == "Recommended"
+    assert any("section 2" in f for f in c.flags)
+
+
+def test_section_6_descriptive_stays_descriptive():
+    assert one(req("6.3", "The housing is for ground use."), kind="standard").strength == "Descriptive"
 
 
 def test_handbook_capped():
@@ -99,10 +111,24 @@ def test_11991c_counts(capsys):
     assert sum(counts.values()) == len(seg.requirements)
 
 
-def test_lead_in_does_not_override_explicit_word():
+def test_lead_in_item_with_weaker_word_stays_mandatory_and_flagged():
     parent = req("5.2.17.3", "Gearing shall be as follows:")
     child = req("5.2.17.3.c", "c. Nonmetallic gears. Nonmetallic gears may be used when they meet load requirements.")
-    assert classify_all([parent, child], load_knowledge(), "specification")[1].strength == "Permissive"
+    c = classify_all([parent, child], load_knowledge(), "specification")[1]
+    assert c.strength == "Mandatory"
+    assert any(f.startswith("lead-in says 'shall'") and "Permissive" in f for f in c.flags)
+
+
+def test_lead_in_item_with_may_inside_list():
+    r = req("3.2.1", "The surfaces shall be free of the following:", "a. Residues which may cause corrosion.")
+    c = one(r)
+    assert c.strength == "Mandatory"
+    assert [st for _, st in c.sentences] == ["Mandatory", "Mandatory"]
+    assert any(f.startswith("lead-in says 'shall'") for f in c.flags)
+
+
+def test_should_beats_may_in_one_sentence():
+    assert one(req("3.9", "Parts should be marked where marking may be applied.")).strength == "Recommended"
 
 
 def test_sentence_mode_classifies_its_sentence():

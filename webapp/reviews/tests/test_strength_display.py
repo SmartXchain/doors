@@ -62,3 +62,25 @@ class StrengthDisplayTests(TestCase):
         self.assertEqual(recs["C.3.4.11"].key_characteristic, "yes")
         self.assertEqual(recs["C.3.4.11"].kb_version, str(self.spec.kb_version))
         self.assertEqual(check_review(list(recs.values())), [])
+
+
+class ProfileWordsTests(TestCase):
+    """A profile that moves "will" to Mandatory is shown the same way it is classified."""
+    def test_will_highlighted_as_mandatory(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from reviews import services
+        d = Path(tempfile.mkdtemp())
+        for f in services.PROFILES_DIR.glob("*.yaml"):
+            shutil.copy(f, d)
+        prof = d / "mil-std-11991c.yaml"
+        prof.write_text(prof.read_text() + "\nstrength_words:\n  Mandatory: [shall, must, will]\n")
+        with mock.patch.object(services, "PROFILES_DIR", d):
+            spec = import_spec("W", b"1,5.1 Marking. The part will be marked with the part number.\n", "w.csv",
+                               "mil-std-11991c")
+            r = self.client.get(f"/specs/{spec.pk}/req/5.1/")
+        self.assertEqual(Requirement.objects.get(spec=spec).strength, "Mandatory")
+        self.assertContains(r, '<mark class="st-Mandatory">will</mark>', html=False)
+        self.assertNotContains(r, '<mark class="st-Declarative">will</mark>', html=False)

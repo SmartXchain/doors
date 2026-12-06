@@ -10,7 +10,7 @@
 #   file fingerprint it was translated with (see the design), so results can be reproduced.
 # - Profiles may override `strength_words` per customer; nothing else here is overridden.
 
-version: 7
+version: 8
 date: 2026-12-06
 
 sources:
@@ -53,7 +53,7 @@ sources:
 
 # --- 1. Requirement strength ------------------------------------------------------------
 # Checked per sentence, whole words, case-insensitive. Phrases are checked before single
-# words; the first strength (in this order) whose phrase or word occurs wins.
+# words; the first strength (in this order, strongest first) whose phrase or word occurs wins.
 strengths:
   - name: Mandatory
     meaning: Binding requirement; must be met and verified.
@@ -65,16 +65,16 @@ strengths:
       "must" for mandatory provisions (4.6.6k / 4.7.6k). Customer documents still use "must" as
       binding, so it is treated as Mandatory here.
     translate: true
-  - name: Permissive
-    meaning: Allowed or not required; no requirement is stated.
-    phrases: ["need not", "is not required", "are not required", "not mandatory", "is optional", "at the option of"]
-    words: [may]
-    source: MIL-STD-961E 4.6.6j / MIL-STD-962D 4.7.6j ("should" and "may" express nonmandatory provisions)
-    translate: false
   - name: Recommended
     meaning: Recommended practice; nonmandatory, but the engineer records adopt or justify.
     phrases: ["is recommended", "are recommended", "is preferred", "are preferred"]
     words: [should]
+    source: MIL-STD-961E 4.6.6j / MIL-STD-962D 4.7.6j ("should" and "may" express nonmandatory provisions)
+    translate: false
+  - name: Permissive
+    meaning: Allowed or not required; no requirement is stated.
+    phrases: ["need not", "is not required", "are not required", "not mandatory", "is optional", "at the option of"]
+    words: [may]
     source: MIL-STD-961E 4.6.6j / MIL-STD-962D 4.7.6j ("should" and "may" express nonmandatory provisions)
     translate: false
   - name: Declarative
@@ -236,7 +236,7 @@ terms:
     cues: ["product safety", "safety of flight", "hazard", "personnel safety"]
   Counterfeit part:
     source: AS9100D 3.1
-    meaning: An unauthorized copy, imitation, substitute or modified part knowingly misrepresented as a genuine part.
+    meaning: A part passed off as genuine when it is not (for example a fake, a copy or an altered part), whether or not the seller knew.
     examples: [false marking or labeling, grade, serial number, date code, documentation, performance characteristics]
     cues: ["counterfeit", "suspect counterfeit", "authorized distributor", "original component manufacturer", "OCM"]
   Foreign object debris:
