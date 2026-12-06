@@ -25,7 +25,8 @@ cd webapp && uv run python manage.py runserver 127.0.0.1:8000
 ## Install (no network)
 
 1. On a machine **with** internet access, once: `bash scripts/build_wheels.sh`
-   (fills `wheels/` with every package for Linux/WSL and Windows, Python 3.12).
+   (fills `wheels/` with every package for Linux/WSL and Windows, Python 3.12,
+   including pdfplumber, python-docx and python-pptx for PDF, Word and PowerPoint uploads).
 2. Move the whole folder into the building per your site's transfer procedure.
 3. On the offline machine: `bash install_offline.sh`
    (installs only from `wheels/`, then runs the tests).
