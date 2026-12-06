@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest -q)",
+      "Bash(uv run pytest tests/*)",
+      "Bash(node --test tests/js/*.test.mjs)",
+      "Bash(uv run python manage.py test reviews)",
+      "Bash(uv run python manage.py test reviews.*)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}
