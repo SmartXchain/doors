@@ -13,6 +13,15 @@ MIL-STD-11991C (Distribution A, public release) is included as a worked
 example. Nothing in the program is specific to it; each customer
 specification gets its own **profile**.
 
+## Development setup (uv)
+
+```bash
+uv sync                      # creates .venv from pyproject.toml + uv.lock
+uv run pytest                # translator tests
+uv run python run.py --help
+cd webapp && uv run python manage.py runserver 127.0.0.1:8000
+```
+
 ## Install (no network)
 
 1. On a machine **with** internet access, once: `bash scripts/build_wheels.sh`
