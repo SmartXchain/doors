@@ -1,5 +1,7 @@
 import csv
+import datetime
 import json
+import re
 
 from django.contrib import messages
 from django.db.models import Q
@@ -9,10 +11,10 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
-from reviews.forms import NotesForm, UploadForm
+from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import UploadError, import_spec, spec_summary
+from reviews.services import UploadError, import_spec, save_code, signoff_problems, spec_summary
 
 
 def spec_list(request):
@@ -105,6 +107,88 @@ def export_tests(request, pk):
                            c.run_at.isoformat(), "yes" if c.is_current else "no"] for c in cases))
 
 
+SOURCE_LINE = re.compile(r"^(\d+): ?(.*)$")
+
+
+def _source_lines(text: str) -> list[dict]:
+    lines, in_rationale = [], False
+    for raw in text.split("\n"):
+        m = SOURCE_LINE.match(raw)
+        number, body = (m.group(1), m.group(2)) if m else ("", raw)
+        if body.startswith("Rationale:"):
+            in_rationale = True
+        lines.append({"number": number, "text": body, "rationale": in_rationale})
+    return lines
+
+
+def _get_req(pk, req_id):
+    return get_object_or_404(Requirement.objects.select_related("spec"), spec_id=pk, req_id=req_id)
+
+
 def requirement(request, pk, req_id):
-    req = get_object_or_404(Requirement, spec_id=pk, req_id=req_id)
-    return render(request, "reviews/requirement.html", {"spec": req.spec, "req": req})
+    req = _get_req(pk, req_id)
+    siblings = list(req.spec.requirements.values_list("req_id", flat=True))
+    i = siblings.index(req.req_id)
+    context = {
+        "spec": req.spec, "req": req, "source_lines": _source_lines(req.source_text),
+        "prev_id": siblings[i - 1] if i > 0 else None,
+        "next_id": siblings[i + 1] if i + 1 < len(siblings) else None,
+        "position": i + 1, "count": len(siblings),
+        "code_form": CodeForm(initial={"code": req.code}),
+        "signoff_form": SignoffForm(initial={
+            "status": req.status, "reviewed_by": req.reviewed_by, "reviewed_date": req.reviewed_date,
+            "approved_by": req.approved_by, "approved_date": req.approved_date, "area": req.area,
+            "categories": req.categories, "notes": req.notes}),
+        "evidence": req.test_evidence(),
+    }
+    context.update(_test_panel_context(req))
+    return render(request, "reviews/requirement.html", context)
+
+
+def _test_panel_context(req) -> dict:
+    from reqtool.evaluate import is_runnable
+
+    return {"runnable": is_runnable(req.code)}
+
+
+@require_POST
+def requirement_code(request, pk, req_id):
+    req = _get_req(pk, req_id)
+    form = CodeForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Enter the code.")
+    else:
+        problems, info = save_code(req, form.cleaned_data["code"])
+        for p in problems:
+            messages.error(request, f"Code not saved: {p}")
+        if info:
+            messages.info(request, info)
+    return redirect("requirement", pk=pk, req_id=req_id)
+
+
+@require_POST
+def requirement_signoff(request, pk, req_id):
+    req = _get_req(pk, req_id)
+    form = SignoffForm(request.POST)
+    if not form.is_valid():
+        for field, errs in form.errors.items():
+            messages.error(request, f"{field}: {' '.join(errs)}")
+        return redirect("requirement", pk=pk, req_id=req_id)
+    d = form.cleaned_data
+    problems = signoff_problems(req, d["status"], d["reviewed_by"], d["approved_by"])
+    if problems:
+        for p in problems:
+            messages.error(request, f"Not saved: {p}")
+        return redirect("requirement", pk=pk, req_id=req_id)
+    today = datetime.date.today()
+    req.status = d["status"]
+    req.reviewed_by = d["reviewed_by"].strip()
+    req.approved_by = d["approved_by"].strip()
+    req.reviewed_date = d["reviewed_date"] or (today if req.reviewed_by else None)
+    req.approved_date = d["approved_date"] or (today if req.approved_by else None)
+    req.area = d["area"]
+    req.categories = d["categories"].strip() or "all"
+    req.notes = d["notes"]
+    req.save()
+    messages.success(request, f"Saved: {req.req_id} is {req.status}.")
+    return redirect("requirement", pk=pk, req_id=req_id)

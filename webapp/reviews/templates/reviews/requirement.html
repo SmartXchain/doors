@@ -1,2 +1,78 @@
 {% extends "reviews/base.html" %}
-{% block breadcrumbs %}<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Specifications</a></li><li class="breadcrumb-item"><a href="{% url 'spec_detail' spec.pk %}">{{ spec.name }}</a></li><li class="breadcrumb-item active" aria-current="page">{{ req.req_id }} {{ req.title }}</li>{% endblock %}
+{% block title %}{{ req.req_id }} — {{ spec.name }}{% endblock %}
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Specifications</a></li>
+<li class="breadcrumb-item"><a href="{% url 'spec_detail' spec.pk %}">{{ spec.name }}</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ req.req_id }} {{ req.title }}</li>
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">{{ req.req_id }} {{ req.title }}
+    {% if req.type == "Data check" %}<span class="badge text-bg-success align-middle">{{ req.type }}</span>{% elif req.type == "Evidence" %}<span class="badge text-bg-warning align-middle">{{ req.type }}</span>{% else %}<span class="badge text-bg-danger align-middle">{{ req.type }}</span>{% endif %}
+    <span class="badge text-bg-light border align-middle">{{ req.status }}</span>
+  </h1>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Previous and next requirement">
+    {% if prev_id %}<a class="btn btn-outline-secondary" href="{% url 'requirement' spec.pk prev_id %}">&larr; {{ prev_id }}</a>{% endif %}
+    <span class="btn btn-outline-secondary disabled">{{ position }} of {{ count }}</span>
+    {% if next_id %}<a class="btn btn-outline-secondary" href="{% url 'requirement' spec.pk next_id %}">{{ next_id }} &rarr;</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Original text <span class="text-lowercase">(rows {{ req.source_rows }}, read-only)</span></h2>
+      <div class="bg-light border-start border-3 p-2" style="max-height: 32rem; overflow:auto">
+        {% for line in source_lines %}
+          <div class="src-line{% if line.rationale %} rationale{% endif %}"><span class="ln">{{ line.number }}</span>{{ line.text }}</div>
+        {% endfor %}
+      </div>
+      <p class="small text-muted mt-2 mb-0">Translated by <code>{{ req.translated_by }}</code></p>
+    </div></div>
+  </div>
+
+  <div class="col-xl-6">
+    <div class="card shadow-sm mb-4"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Translation into code</h2>
+      <form method="post" action="{% url 'requirement_code' spec.pk req.req_id %}">
+        {% csrf_token %}
+        {{ code_form.code }}
+        <div class="d-flex justify-content-between align-items-center mt-2">
+          <span class="small text-muted">Saving changed code makes earlier tests stale.</span>
+          <button type="submit" class="btn btn-primary btn-sm">Save code</button>
+        </div>
+      </form>
+    </div></div>
+
+    <div class="card shadow-sm"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Review and sign-off</h2>
+      <form method="post" action="{% url 'requirement_signoff' spec.pk req.req_id %}">
+        {% csrf_token %}
+        {% with f=signoff_form %}
+        <div class="row g-2">
+          <div class="col-md-4"><label class="form-label small" for="{{ f.status.id_for_label }}">Status</label>{{ f.status }}</div>
+          <div class="col-md-4"><label class="form-label small" for="{{ f.area.id_for_label }}">Area</label>{{ f.area }}</div>
+          <div class="col-md-4"><label class="form-label small" for="{{ f.categories.id_for_label }}">{{ f.categories.label }}</label>{{ f.categories }}</div>
+          <div class="col-md-6"><label class="form-label small" for="{{ f.reviewed_by.id_for_label }}">Reviewed by</label>{{ f.reviewed_by }}</div>
+          <div class="col-md-6"><label class="form-label small" for="{{ f.reviewed_date.id_for_label }}">Reviewed date</label>{{ f.reviewed_date }}</div>
+          <div class="col-md-6"><label class="form-label small" for="{{ f.approved_by.id_for_label }}">Approved by</label>{{ f.approved_by }}</div>
+          <div class="col-md-6"><label class="form-label small" for="{{ f.approved_date.id_for_label }}">Approved date</label>{{ f.approved_date }}</div>
+          <div class="col-12"><label class="form-label small" for="{{ f.notes.id_for_label }}">Reviewer notes</label>{{ f.notes }}</div>
+        </div>
+        {% endwith %}
+        <div class="d-flex justify-content-between align-items-center mt-2">
+          <span class="small text-muted">
+            {% if runnable %}Reviewed/Approved need a passing and a failing test on the current code:
+              {% if evidence.0 %}<span class="text-success">✓ pass</span>{% else %}<span class="text-danger">✗ pass</span>{% endif %}
+              {% if evidence.1 %}<span class="text-success">✓ fail</span>{% else %}<span class="text-danger">✗ fail</span>{% endif %}
+            {% else %}No runnable code; review by reading.{% endif %}
+          </span>
+          <button type="submit" class="btn btn-success btn-sm">Save sign-off</button>
+        </div>
+      </form>
+    </div></div>
+  </div>
+</div>
+
+{% block test_panel %}{% include "reviews/_test_panel.html" %}{% endblock %}
+{% endblock %}

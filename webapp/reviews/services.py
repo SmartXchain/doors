@@ -146,3 +146,50 @@ def spec_summary(spec: Specification) -> dict:
             "status_counts": status_counts,
             "pct_translated": round(translated / len(reqs) * 100, 1) if reqs else 0.0,
             "auto_notes": notes}
+
+
+def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_by: str) -> list[str]:
+    """Why a requirement may not get this status; empty list means allowed."""
+    from reqtool.evaluate import is_runnable
+
+    if status not in ("Reviewed", "Approved"):
+        return []
+    problems = []
+    if not reviewed_by.strip():
+        problems.append("Reviewed by is required")
+    if status == "Approved" and not approved_by.strip():
+        problems.append("Approved by is required")
+    if is_runnable(req.code):
+        has_pass, has_fail = req.test_evidence()
+        if not has_pass:
+            problems.append("Needs a current test expected to pass that passed")
+        if not has_fail:
+            problems.append("Needs a current test expected to fail that failed")
+    return problems
+
+
+def code_problems(req_id: str, code: str) -> list[str]:
+    from reqtool.models import ReviewRecord
+    from reqtool.review import check_review
+
+    prefix = f"{req_id}: "
+    return [m[len(prefix):] if m.startswith(prefix) else m
+            for m in check_review([ReviewRecord(req_id=req_id, code=code, status="Draft")])]
+
+
+def save_code(req: Requirement, code: str) -> tuple[list[str], str | None]:
+    """Save new code. Returns (problems, info message). Nothing is saved when there are problems."""
+    code = code.replace("\r\n", "\n").strip()
+    problems = code_problems(req.req_id, code)
+    if problems:
+        return problems, None
+    if code == req.code:
+        return [], "Code unchanged."
+    info = "Code saved. Earlier tests are now stale; run them again."
+    if req.status in ("Reviewed", "Approved"):
+        info = (f"Code changed: status set back to Draft (was {req.status}); "
+                "earlier tests are now stale, run them again.")
+        req.status = "Draft"
+    req.code = code
+    req.save()
+    return [], info

@@ -10,5 +10,7 @@ urlpatterns = [
     path("specs/<int:pk>/unassigned/", views.unassigned, name="unassigned"),
     path("specs/<int:pk>/review.csv", views.export_review, name="export_review"),
     path("specs/<int:pk>/tests.csv", views.export_tests, name="export_tests"),
+    path("specs/<int:pk>/req/<path:req_id>/code/", views.requirement_code, name="requirement_code"),
+    path("specs/<int:pk>/req/<path:req_id>/signoff/", views.requirement_signoff, name="requirement_signoff"),
     path("specs/<int:pk>/req/<path:req_id>/", views.requirement, name="requirement"),
 ]

@@ -19,3 +19,24 @@ class UploadForm(forms.Form):
 class NotesForm(forms.Form):
     notes = forms.CharField(required=False, label="Engineer notes",
                             widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}))
+
+
+from reqtool.models import AREAS, STATUSES  # noqa: E402
+
+
+class CodeForm(forms.Form):
+    code = forms.CharField(widget=forms.Textarea(attrs={"class": "form-control code-box", "rows": 10,
+                                                        "spellcheck": "false"}))
+
+
+class SignoffForm(forms.Form):
+    status = forms.ChoiceField(choices=[(s, s) for s in STATUSES], widget=forms.Select(attrs={"class": "form-select"}))
+    reviewed_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))
+    reviewed_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}))
+    approved_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))
+    approved_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}))
+    area = forms.ChoiceField(choices=[(a, a) for a in AREAS], widget=forms.Select(attrs={"class": "form-select"}))
+    categories = forms.CharField(required=False, max_length=200, label="Applies to equipment categories",
+                                 widget=forms.TextInput(attrs={"class": "form-control"}))
+    notes = forms.CharField(required=False, label="Reviewer notes",
+                            widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}))
