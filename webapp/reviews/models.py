@@ -1,8 +1,11 @@
 from django.db import models
 
-from reqtool.models import STATUSES  # noqa: E402
+from reqtool.models import APPLICABILITY, STATUSES  # noqa: E402
 
 STATUS_CHOICES = [(s, s) for s in STATUSES]
+DOCUMENT_TYPES = ["Specification", "Technical data package"]
+DOCUMENT_TYPE_CHOICES = [(d, d) for d in DOCUMENT_TYPES]
+APPLICABILITY_CHOICES = [(a, a) for a in APPLICABILITY]
 EXPECTED_CHOICES = [("pass", "Pass"), ("fail", "Fail")]
 ACTUAL_CHOICES = EXPECTED_CHOICES + [("error", "Error")]
 
@@ -13,6 +16,18 @@ class Specification(models.Model):
     file_name = models.CharField(max_length=255)
     uploaded_at = models.DateTimeField(auto_now_add=True)
     notes = models.TextField(blank=True)
+    document_type = models.CharField(max_length=40, choices=DOCUMENT_TYPE_CHOICES, default="Specification")
+    kb_version = models.IntegerField(default=0)      # knowledge base version used to translate
+    kb_sha256 = models.CharField(max_length=64, blank=True)
+
+    @property
+    def type_label(self) -> str:
+        """Plural label of this document's group on the landing page."""
+        return "Technical data packages" if self.document_type == "Technical data package" else "Specifications"
+
+    @property
+    def type_anchor(self) -> str:
+        return "tdp" if self.document_type == "Technical data package" else "spec"
 
     class Meta:
         ordering = ["-uploaded_at"]
@@ -49,6 +64,19 @@ class Requirement(models.Model):
     approved_by = models.CharField(max_length=200, blank=True)
     approved_date = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    strength = models.CharField(max_length=20, blank=True)
+    applicability = models.CharField(max_length=20, choices=APPLICABILITY_CHOICES, default="Applicable")
+    na_justification = models.TextField(blank=True)
+    key_characteristic = models.BooleanField(default=False)
+    kc_suggestion = models.CharField(max_length=300, blank=True)
+    kc_note = models.TextField(blank=True)
+    kc_owner = models.CharField(max_length=200, blank=True)
+    deliverable = models.CharField(max_length=100, blank=True)
+    flags = models.TextField(blank=True)   # one flag per line
+
+    @property
+    def flag_list(self) -> list[str]:
+        return [f for f in self.flags.splitlines() if f.strip()]
 
     class Meta:
         ordering = ["order"]

@@ -1,11 +1,13 @@
 {% extends "reviews/base.html" %}
-{% block breadcrumbs %}<li class="breadcrumb-item active" aria-current="page">Specifications</li>{% endblock %}
+{% block breadcrumbs %}<li class="breadcrumb-item active" aria-current="page">Home</li>{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Specifications</h1>
+  <h1 class="h3 mb-0">Requirements reviews</h1>
   <a href="{% url 'upload' %}" class="btn btn-primary">Upload specification</a>
 </div>
-{% if specs %}
+{% for g in groups %}
+<h2 class="h5 mt-4" id="{{ g.anchor }}">{{ g.label }}</h2>
+{% if g.items %}
 <div class="card shadow-sm"><div class="table-responsive">
 <table class="table table-hover align-middle mb-0 req-table">
   <thead class="table-light"><tr>
@@ -13,7 +15,7 @@
     <th>Translated</th><th>Review progress</th>
   </tr></thead>
   <tbody>
-  {% for item in specs %}{% with spec=item.spec s=item.summary %}
+  {% for item in g.items %}{% with spec=item.spec s=item.summary %}
     <tr data-href="{% url 'spec_detail' spec.pk %}">
       <td><a href="{% url 'spec_detail' spec.pk %}" class="fw-semibold">{{ spec.name }}</a><div class="small text-muted">{{ spec.file_name }}</div></td>
       <td>{{ spec.profile }}</td>
@@ -33,6 +35,7 @@
 </table>
 </div></div>
 {% else %}
-<div class="alert alert-secondary">No specifications yet. <a href="{% url 'upload' %}">Upload the first one</a>.</div>
+<div class="alert alert-secondary">No {{ g.label|lower }} yet. <a href="{% url 'upload' %}">Upload one</a>.</div>
 {% endif %}
+{% endfor %}
 {% endblock %}

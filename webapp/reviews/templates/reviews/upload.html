@@ -1,14 +1,14 @@
 {% extends "reviews/base.html" %}
 {% block title %}Upload specification{% endblock %}
 {% block breadcrumbs %}
-<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Specifications</a></li>
+<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Home</a></li>
 <li class="breadcrumb-item active" aria-current="page">Upload</li>
 {% endblock %}
 {% block content %}
 <div class="row"><div class="col-lg-7">
 <div class="card shadow-sm">
   <div class="card-body">
-    <h1 class="h4 card-title">Upload a specification</h1>
+    <h1 class="h4 card-title">Upload a specification or technical data package</h1>
     <p class="text-muted">A CSV with two columns: row number and text. A header line is allowed.</p>
     {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}

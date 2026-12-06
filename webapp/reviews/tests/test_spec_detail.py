@@ -20,7 +20,7 @@ class LandingTests(TestCase):
         r = self.client.get("/")
         self.assertContains(r, "No specifications yet")
         self.assertContains(r, 'href="/upload/"')
-        self.assertContains(r, 'breadcrumb-item active" aria-current="page">Specifications')
+        self.assertContains(r, 'breadcrumb-item active" aria-current="page">Home')
 
     def test_landing_lists_spec(self):
         spec = load()
@@ -59,7 +59,7 @@ class SpecDetailTests(TestCase):
 
     def test_page_shows_summary_and_breadcrumbs(self):
         r = self.client.get(self.url)
-        self.assertContains(r, 'href="/">Specifications</a>', html=False)
+        self.assertContains(r, 'href="/">Home</a>', html=False)
         self.assertContains(r, 'aria-current="page">Sample')
         self.assertContains(r, "Requirements found")
         self.assertContains(r, "C.3.4.11")

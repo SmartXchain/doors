@@ -13,7 +13,7 @@ def csv_file(content: bytes, name="spec.csv"):
 
 class UploadTests(TestCase):
     def post(self, **overrides):
-        data = {"name": "Sample", "profile": "mil-std-11991c",
+        data = {"name": "Sample", "profile": "mil-std-11991c", "document_type": "Specification",
                 "file": csv_file((FIXTURES / "mil_sample.csv").read_bytes(), "mil_sample.csv")}
         data.update(overrides)
         data = {k: v for k, v in data.items() if v is not None}
@@ -21,7 +21,7 @@ class UploadTests(TestCase):
 
     def test_upload_page_has_breadcrumbs_and_profiles(self):
         r = self.client.get("/upload/")
-        self.assertContains(r, 'href="/">Specifications</a>', html=False)
+        self.assertContains(r, 'href="/">Home</a>', html=False)
         self.assertContains(r, 'breadcrumb-item active" aria-current="page">Upload')
         self.assertContains(r, "mil-std-11991c")
         self.assertContains(r, "generic")

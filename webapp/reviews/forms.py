@@ -10,6 +10,11 @@ class UploadForm(forms.Form):
                            error_messages={"required": "Choose a CSV file to upload"},
                            widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv"}))
     profile = forms.ChoiceField(label="Profile", widget=forms.Select(attrs={"class": "form-select"}))
+    document_type = forms.ChoiceField(
+        label="Document type", choices=[("", "Choose…"), ("Specification", "Specification (customer)"),
+                                        ("Technical data package", "Technical data package")],
+        error_messages={"required": "Choose the document type"},
+        widget=forms.Select(attrs={"class": "form-select"}))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

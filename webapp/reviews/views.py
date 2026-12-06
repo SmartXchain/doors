@@ -20,11 +20,13 @@ from reviews.services import (UploadError, code_hash, import_spec, save_code, si
 
 
 def spec_list(request):
-    specs = []
+    groups = [{"anchor": "tdp", "label": "Technical data packages", "type": "Technical data package", "items": []},
+              {"anchor": "spec", "label": "Specifications", "type": "Specification", "items": []}]
     for spec in Specification.objects.all():
-        s = spec_summary(spec)
-        specs.append({"spec": spec, "summary": s})
-    return render(request, "reviews/spec_list.html", {"specs": specs})
+        group = groups[0] if spec.document_type == "Technical data package" else groups[1]
+        group["items"].append({"spec": spec, "summary": spec_summary(spec)})
+    return render(request, "reviews/spec_list.html",
+                  {"groups": groups, "any": any(g["items"] for g in groups)})
 
 
 def upload(request):
@@ -33,7 +35,8 @@ def upload(request):
     if request.method == "POST" and form.is_valid():
         f = form.cleaned_data["file"]
         try:
-            spec = import_spec(form.cleaned_data["name"], f.read(), f.name, form.cleaned_data["profile"])
+            spec = import_spec(form.cleaned_data["name"], f.read(), f.name, form.cleaned_data["profile"],
+                               form.cleaned_data["document_type"])
         except UploadError as exc:
             error = str(exc)
         else:

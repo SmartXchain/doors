@@ -70,7 +70,8 @@ def read_upload(data: bytes, file_name: str) -> list[Row]:
     return rows
 
 
-def import_spec(name: str, data: bytes, file_name: str, profile_name: str) -> Specification:
+def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
+                document_type: str = "Specification") -> Specification:
     name = name.strip()
     if Specification.objects.filter(name=name).exists():
         raise UploadError(f"A specification named {name!r} already exists")
@@ -82,21 +83,24 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str) -> Sp
     kb = profile.knowledge(load_knowledge())
     classes = classify_all(seg.requirements, kb, profile.document_kind, heading_map(seg.headings))
     translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS), kb=kb)
-    records = to_review_records(seg.requirements,
-                                [translator.translate(r, c) for r, c in zip(seg.requirements, classes)],
+    translations = [translator.translate(r, c) for r, c in zip(seg.requirements, classes)]
+    records = to_review_records(seg.requirements, translations, document_type=document_type,
                                 kb_version=kb.version)
     assigned = {n for r in seg.requirements for n in r.rows}
 
     with transaction.atomic():
-        spec = Specification.objects.create(name=name, profile=profile_name, file_name=file_name)
+        spec = Specification.objects.create(name=name, profile=profile_name, file_name=file_name,
+                                            document_type=document_type, kb_version=kb.version,
+                                            kb_sha256=kb.sha256)
         SourceRow.objects.bulk_create(
             SourceRow(spec=spec, number=r.number, text=r.text, assigned=r.number in assigned) for r in rows)
         Requirement.objects.bulk_create(
             Requirement(spec=spec, order=i, req_id=rec.req_id, title=rec.title[:500],
                         source_rows=rec.source_rows, source_text=rec.source_text, area=rec.area,
                         type=rec.type, translated_by=rec.translated_by, categories=rec.categories,
-                        code=rec.code, status=rec.status)
-            for i, rec in enumerate(records))
+                        code=rec.code, status=rec.status, strength=t.strength, deliverable=t.deliverable,
+                        flags="\n".join(t.flags), kc_suggestion=t.kc_suggestion[:300])
+            for i, (rec, t) in enumerate(zip(records, translations)))
     return spec
 
 
@@ -113,7 +117,7 @@ def spec_summary(spec: Specification) -> dict:
     rows = spec.rows.count()
     unassigned = spec.rows.filter(assigned=False).count()
     translated = sum(r.type in ("Data check", "Evidence") for r in reqs)
-    not_applicable = sum(r.status == "Not applicable" for r in reqs)
+    not_applicable = sum(r.applicability == "Not applicable" for r in reqs)
     manual = sum(r.type == "Needs manual translation" for r in reqs)
     partial = sum("+PARTIAL" in r.translated_by for r in reqs)
     tables = sum(bool(TABLE_REF.search(r.source_text)) for r in reqs)
@@ -129,7 +133,7 @@ def spec_summary(spec: Specification) -> dict:
                         "needs_manual": sum(r.type == "Needs manual translation" for r in group),
                         "pct_translated": round((data + evidence) / len(group) * 100, 1)})
 
-    status_counts = {s: 0 for s in ("Draft", "Reviewed", "Approved", "Rejected", "Not applicable")}
+    status_counts = {s: 0 for s in ("Draft", "Reviewed", "Approved", "Rejected")}
     for r in reqs:
         status_counts[r.status] = status_counts.get(r.status, 0) + 1
 
@@ -146,7 +150,17 @@ def spec_summary(spec: Specification) -> dict:
     if manual:
         notes.append(f"{_plural(manual, 'requirement needs', 'requirements need')} manual translation "
                      "(no pattern matched).")
-    return {"rows": rows, "requirements": len(reqs), "translated": translated, "manual": manual, "not_applicable": not_applicable,
+    by_strength: dict[str, int] = {}
+    by_deliverable: dict[str, int] = {}
+    for r in reqs:
+        by_strength[r.strength or "not classified"] = by_strength.get(r.strength or "not classified", 0) + 1
+        by_deliverable[r.deliverable or "Other"] = by_deliverable.get(r.deliverable or "Other", 0) + 1
+    quality = {"by_strength": by_strength, "by_deliverable": dict(sorted(by_deliverable.items())),
+               "kc_count": sum(r.key_characteristic for r in reqs),
+               "na_count": sum(r.applicability == "Not applicable" for r in reqs),
+               "flagged": sum(bool(r.flags.strip()) for r in reqs),
+               "kb_version": spec.kb_version, "kb_sha256": spec.kb_sha256}
+    return {**quality, "rows": rows, "requirements": len(reqs), "translated": translated, "manual": manual, "not_applicable": not_applicable,
             "partial": partial, "unassigned": unassigned, "tables": tables, "by_area": by_area,
             "status_counts": status_counts,
             "pct_translated": round(translated / len(reqs) * 100, 1) if reqs else 0.0,
