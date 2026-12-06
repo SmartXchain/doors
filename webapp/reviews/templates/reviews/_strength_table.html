@@ -1,0 +1,12 @@
+<table class="table table-sm small mb-0 strength-table">
+  <thead><tr><th>Strength</th><th>Words</th><th>Meaning</th><th>Translator does</th><th>Source</th></tr></thead>
+  <tbody>
+  {% for s in strengths %}
+    <tr><td><mark class="st-{{ s.name }}">{{ s.name }}</mark></td>
+      <td>{{ s.terms|join:", "|default:"(no requirement word)" }}</td>
+      <td>{{ s.meaning }}</td>
+      <td>{% if s.name == "Mandatory" %}Translated into code{% elif s.name == "Recommended" %}Recommendation: adopt (write code) or mark Not applicable{% else %}Informational, code blank{% endif %}</td>
+      <td class="text-muted">{{ s.source }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

@@ -1,4 +1,5 @@
 {% extends "reviews/base.html" %}
+{% load strength %}
 {% block title %}{{ req.req_id }} — {{ spec.name }}{% endblock %}
 {% block breadcrumbs %}
 <li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Home</a></li>
@@ -19,16 +20,28 @@
   </div>
 </div>
 
+<div class="card shadow-sm mb-3"><div class="card-body py-2">
+  <div class="d-flex justify-content-between align-items-center mb-1">
+    <h2 class="h6 text-uppercase text-muted mb-0">How to read requirement words</h2>
+    <span class="small">This requirement: <mark class="st-{{ req.strength|default:'Descriptive' }}">{{ req.strength|default:"not classified" }}</mark></span>
+  </div>
+  {% include "reviews/_strength_table.html" %}
+</div></div>
+{% if req.flag_list %}
+<div class="alert alert-warning py-2 small"><b>Check:</b><ul class="mb-0">{% for fl in req.flag_list %}<li>{{ fl }}</li>{% endfor %}</ul></div>
+{% endif %}
+
 <div class="row g-4">
   <div class="col-xl-6">
     <div class="card shadow-sm h-100"><div class="card-body">
       <h2 class="h6 text-uppercase text-muted">Original text <span class="text-lowercase">(rows {{ req.source_rows }}, read-only)</span></h2>
       <div class="bg-light border-start border-3 p-2" style="max-height: 32rem; overflow:auto">
         {% for line in source_lines %}
-          <div class="src-line{% if line.rationale %} rationale{% endif %}"><span class="ln">{{ line.number }}</span>{{ line.text }}</div>
+          <div class="src-line{% if line.rationale %} rationale{% endif %}"><span class="ln">{{ line.number }}</span>{{ line.text|highlight_strength }}</div>
         {% endfor %}
       </div>
-      <p class="small text-muted mt-2 mb-0">Translated by <code>{{ req.translated_by }}</code></p>
+      <p class="small text-muted mt-2 mb-0">Translated by <code>{{ req.translated_by }}</code>
+        · Feeds deliverable: {{ req.deliverable|default:"—" }}</p>
     </div></div>
   </div>
 
@@ -83,6 +96,7 @@
           <div class="col-12"><label class="form-label small" for="{{ f.deliverable.id_for_label }}">{{ f.deliverable.label }}</label>{{ f.deliverable }}</div>
           <div class="col-12 border-top pt-2 mt-2">
             <div class="form-check">{{ f.key_characteristic }}<label class="form-check-label" for="{{ f.key_characteristic.id_for_label }}">{{ f.key_characteristic.label }}</label></div>
+            <div class="small text-muted">{{ kc_help }}</div>
             {% if req.kc_suggestion %}<div class="small text-warning-emphasis">Suggested: {{ req.kc_suggestion }}</div>{% endif %}
           </div>
           <div class="col-md-8"><label class="form-label small" for="{{ f.kc_note.id_for_label }}">{{ f.kc_note.label }}</label>{{ f.kc_note }}</div>

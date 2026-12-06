@@ -45,21 +45,35 @@ def upload(request):
     return render(request, "reviews/upload.html", {"form": form, "error": error})
 
 
+def _strength_rows():
+    from reqtool.knowledge import load_knowledge
+    return [{"name": s.name, "meaning": s.meaning, "source": s.source, "terms": s.phrases + s.words}
+            for s in load_knowledge().strengths]
+
+
+def _kc_help() -> str:
+    from reqtool.knowledge import load_knowledge
+    return load_knowledge().raw.get("terms", {}).get("Key characteristic", {}).get("meaning", "")
+
+
 def spec_detail(request, pk):
     spec = get_object_or_404(Specification, pk=pk)
     reqs = spec.requirements.all()
-    f = {k: request.GET.get(k, "").strip() for k in ("q", "area", "type", "status")}
+    f = {k: request.GET.get(k, "").strip() for k in ("q", "area", "type", "status", "strength", "kc")}
     if f["q"]:
         reqs = reqs.filter(Q(req_id__icontains=f["q"]) | Q(title__icontains=f["q"])
                            | Q(source_text__icontains=f["q"]) | Q(code__icontains=f["q"]))
-    for key in ("area", "type", "status"):
+    for key in ("area", "type", "status", "strength"):
         if f[key]:
             reqs = reqs.filter(**{key: f[key]})
+    if f["kc"] in ("yes", "no"):
+        reqs = reqs.filter(key_characteristic=f["kc"] == "yes")
     rows = []
     for r in reqs.prefetch_related("tests"):
         rows.append({"req": r, "evidence": r.test_evidence()})
     return render(request, "reviews/spec_detail.html", {
         "spec": spec, "summary": spec_summary(spec), "rows": rows, "filters": f,
+        "strengths": _strength_rows(),
         "areas": AREAS, "types": TYPES, "statuses": STATUSES,
         "notes_form": NotesForm(initial={"notes": spec.notes}), "filtered": any(f.values()),
     })
@@ -96,7 +110,15 @@ def export_review(request, pk):
     spec = get_object_or_404(Specification, pk=pk)
 
     def value(r, col):
-        v = getattr(r, col, "")   # quality columns not stored yet are exported blank
+        if col == "document_type":
+            return spec.document_type
+        if col == "kb_version":
+            return str(spec.kb_version)
+        if col == "key_characteristic":
+            return "yes" if r.key_characteristic else "no"
+        if col == "flags":
+            return "; ".join(r.flag_list)
+        v = getattr(r, col)
         return v.isoformat() if hasattr(v, "isoformat") else ("" if v is None else v)
 
     return _csv_response(f"{slugify(spec.name) or 'spec'}-review.csv", REVIEW_COLUMNS,
@@ -155,6 +177,7 @@ def requirement(request, pk, req_id):
             "key_characteristic": req.key_characteristic, "kc_note": req.kc_note, "kc_owner": req.kc_owner,
             "deliverable": req.deliverable}),
         "evidence": req.test_evidence(),
+        "strengths": _strength_rows(), "kc_help": _kc_help(),
         "code_hash": code_hash(req.code),
     }
     context.update(_test_panel_context(req))

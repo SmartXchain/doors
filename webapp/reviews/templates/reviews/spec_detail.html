@@ -28,6 +28,17 @@
     <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold"><a href="{% url 'unassigned' spec.pk %}">{{ s.unassigned }}</a></div><div class="small text-muted">Unassigned rows</div></div></div>
     {% endwith %}
   </div>
+  {% with s=summary %}
+  <div class="small mb-2">
+    {% for name, n in s.by_strength.items %}<span class="me-2"><mark class="st-{{ name }}">{{ name }}</mark> {{ n }}</span>{% endfor %}
+    <span class="me-2">· Key characteristics {{ s.kc_count }}</span>
+    <span class="me-2">· Flagged {{ s.flagged }}</span>
+  </div>
+  <div class="small text-muted mb-2">Deliverables:
+    {% for name, n in s.by_deliverable.items %}{{ name }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+  <div class="small text-muted mb-3">Knowledge base version {{ s.kb_version }} <span class="font-monospace" title="SHA-256 of standards/definitions.yaml">({{ s.kb_sha256|slice:":12" }})</span> · {{ spec.document_type }}</div>
+  {% endwith %}
+  <details class="mb-3"><summary class="small">How to read requirement words</summary>{% include "reviews/_strength_table.html" %}</details>
   <div class="row g-4">
     <div class="col-lg-6">
       <h3 class="h6">Coverage by area</h3>
@@ -52,18 +63,20 @@
 </div></div>
 
 <form method="get" class="row g-2 mb-2 align-items-end">
-  <div class="col-md-4"><input type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search number, title, text or code" aria-label="Search"></div>
+  <div class="col-md-3"><input type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search number, title, text or code" aria-label="Search"></div>
   <div class="col-md-2"><select name="area" class="form-select" aria-label="Area"><option value="">All areas</option>{% for a in areas %}<option{% if filters.area == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
   <div class="col-md-2"><select name="type" class="form-select" aria-label="Type"><option value="">All types</option>{% for t in types %}<option{% if filters.type == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
-  <div class="col-md-2"><select name="status" class="form-select" aria-label="Status"><option value="">All statuses</option>{% for s in statuses %}<option{% if filters.status == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
-  <div class="col-md-2"><button class="btn btn-primary">Filter</button>{% if filtered %} <a href="{% url 'spec_detail' spec.pk %}" class="btn btn-link">Clear</a>{% endif %}</div>
+  <div class="col-md-1"><select name="status" class="form-select" aria-label="Status"><option value="">All statuses</option>{% for s in statuses %}<option{% if filters.status == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="strength" class="form-select" aria-label="Strength"><option value="">All strengths</option>{% for st in strengths %}<option{% if filters.strength == st.name %} selected{% endif %}>{{ st.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><select name="kc" class="form-select" aria-label="Key characteristic"><option value="">KC: any</option><option value="yes"{% if filters.kc == "yes" %} selected{% endif %}>KC: yes</option><option value="no"{% if filters.kc == "no" %} selected{% endif %}>KC: no</option></select></div>
+  <div class="col-md-1"><button class="btn btn-primary">Filter</button>{% if filtered %} <a href="{% url 'spec_detail' spec.pk %}" class="btn btn-link">Clear</a>{% endif %}</div>
 </form>
 <p class="small text-muted mb-2">Showing {{ rows|length }} of {{ summary.requirements }} requirements.</p>
 
 <div class="card shadow-sm mb-5"><div class="table-responsive">
 <table class="table table-hover table-sm mb-0 req-table">
   <thead class="table-light"><tr>
-    <th>Requirement</th><th>Rows</th><th>Area</th><th>Type</th><th>Translated by</th><th>Status</th><th>Tests</th><th>Reviewed by</th><th>Approved by</th>
+    <th>Requirement</th><th>Rows</th><th>Area</th><th>Strength</th><th>KC</th><th>Type</th><th>Translated by</th><th>Status</th><th>Tests</th><th>Reviewed by</th><th>Approved by</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}{% with r=row.req %}
@@ -71,6 +84,8 @@
       <td><a href="{% url 'requirement' spec.pk r.req_id %}" class="fw-semibold">{{ r.req_id }}</a> {{ r.title }}</td>
       <td class="font-monospace small text-muted">{{ r.source_rows }}</td>
       <td>{{ r.area }}</td>
+      <td>{% if r.strength %}<mark class="st-{{ r.strength }}">{{ r.strength }}</mark>{% endif %}{% if r.flags %} <span title="{{ r.flags }}">⚠</span>{% endif %}</td>
+      <td>{% if r.key_characteristic %}<span class="badge text-bg-dark">KC</span>{% endif %}</td>
       <td>{% if r.type == "Data check" %}<span class="badge text-bg-success">{{ r.type }}</span>{% elif r.type == "Evidence" %}<span class="badge text-bg-warning">{{ r.type }}</span>{% elif r.type == "Informational" %}<span class="badge text-bg-secondary">{{ r.type }}</span>{% else %}<span class="badge text-bg-danger">{{ r.type }}</span>{% endif %}</td>
       <td class="font-monospace small text-muted">{{ r.translated_by }}</td>
       <td>{{ r.status }}</td>
