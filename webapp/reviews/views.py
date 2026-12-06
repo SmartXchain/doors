@@ -262,12 +262,13 @@ def requirement_not_needed(request, pk, req_id):
         return redirect("requirement", pk=pk, req_id=req_id)
     req.code = ""
     req.status = "Not needed"
+    req.type = "Text info"
     req.reviewed_by = name
     req.reviewed_date = datetime.date.today()
     req.save()
     messages.success(request, f"{req.req_id} marked not needed by {name}; its code is now blank. "
-                              "To bring it back, enter code and save.")
-    return redirect("requirement", pk=pk, req_id=req_id)
+                              "To bring it back, open it, enter code and save.")
+    return redirect("spec_detail", pk=pk)
 
 
 @require_POST

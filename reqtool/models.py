@@ -13,7 +13,7 @@ REVIEW_COLUMNS: list[str] = [
 
 AREAS = ["Parts list", "Material selection", "Prohibited materials",
          "Design requirements", "Other"]
-TYPES = ["Data check", "Evidence", "Needs manual translation"]
+TYPES = ["Data check", "Evidence", "Needs manual translation", "Text info"]
 STATUSES = ["Draft", "Reviewed", "Approved", "Rejected", "Not needed"]
 
 

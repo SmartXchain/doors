@@ -110,7 +110,7 @@ def spec_summary(spec: Specification) -> dict:
     unassigned = spec.rows.filter(assigned=False).count()
     translated = sum(r.type in ("Data check", "Evidence") for r in reqs)
     not_needed = sum(r.status == "Not needed" for r in reqs)
-    manual = sum(r.type not in ("Data check", "Evidence") and r.status != "Not needed" for r in reqs)
+    manual = sum(r.type == "Needs manual translation" for r in reqs)
     partial = sum("+PARTIAL" in r.translated_by for r in reqs)
     tables = sum(bool(TABLE_REF.search(r.source_text)) for r in reqs)
 
@@ -122,7 +122,7 @@ def spec_summary(spec: Specification) -> dict:
         data = sum(r.type == "Data check" for r in group)
         evidence = sum(r.type == "Evidence" for r in group)
         by_area.append({"area": area, "total": len(group), "data_check": data, "evidence": evidence,
-                        "needs_manual": len(group) - data - evidence,
+                        "needs_manual": sum(r.type == "Needs manual translation" for r in group),
                         "pct_translated": round((data + evidence) / len(group) * 100, 1)})
 
     status_counts = {s: 0 for s in ("Draft", "Reviewed", "Approved", "Rejected", "Not needed")}
@@ -197,6 +197,8 @@ def save_code(req: Requirement, code: str) -> tuple[list[str], str | None]:
     if req.status == "Not needed":
         info = "Code saved. The requirement was Not needed; status set back to Draft."
         req.status = "Draft"
+        if req.type == "Text info":
+            req.type = "Needs manual translation"
     elif req.status in ("Reviewed", "Approved"):
         info = (f"Code changed: status set back to Draft (was {req.status}); "
                 "earlier tests are now stale, run them again.")

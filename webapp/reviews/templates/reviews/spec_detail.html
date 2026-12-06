@@ -69,7 +69,7 @@
       <td><a href="{% url 'requirement' spec.pk r.req_id %}" class="fw-semibold">{{ r.req_id }}</a> {{ r.title }}</td>
       <td class="font-monospace small text-muted">{{ r.source_rows }}</td>
       <td>{{ r.area }}</td>
-      <td>{% if r.type == "Data check" %}<span class="badge text-bg-success">{{ r.type }}</span>{% elif r.type == "Evidence" %}<span class="badge text-bg-warning">{{ r.type }}</span>{% else %}<span class="badge text-bg-danger">{{ r.type }}</span>{% endif %}</td>
+      <td>{% if r.type == "Data check" %}<span class="badge text-bg-success">{{ r.type }}</span>{% elif r.type == "Evidence" %}<span class="badge text-bg-warning">{{ r.type }}</span>{% elif r.type == "Text info" %}<span class="badge text-bg-secondary">{{ r.type }}</span>{% else %}<span class="badge text-bg-danger">{{ r.type }}</span>{% endif %}</td>
       <td class="font-monospace small text-muted">{{ r.translated_by }}</td>
       <td>{{ r.status }}</td>
       <td class="small">{% if row.evidence.0 %}<span class="text-success">✓ pass</span>{% else %}<span class="text-muted">– pass</span>{% endif %} {% if row.evidence.1 %}<span class="text-success">✓ fail</span>{% else %}<span class="text-muted">– fail</span>{% endif %}</td>

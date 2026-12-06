@@ -29,6 +29,8 @@ class NotNeededTests(TestCase):
         self.assertEqual((req.code, req.status, req.reviewed_by), ("", "Not needed", "R. Lee"))
         self.assertIsNotNone(req.reviewed_date)
         self.assertContains(r, "marked not needed")
+        self.assertEqual(req.type, "Text info")
+        self.assertEqual(r.redirect_chain[-1][0], f"/specs/{self.spec.pk}/")
 
     def test_name_required(self):
         r = self.mark(name=" ")
@@ -53,6 +55,7 @@ class NotNeededTests(TestCase):
         req = self.reload()
         self.assertEqual(req.status, "Draft")
         self.assertTrue(req.code)
+        self.assertEqual(req.type, "Needs manual translation")
 
     def test_export_passes_check_review(self):
         from reqtool.io_csv import read_review_csv

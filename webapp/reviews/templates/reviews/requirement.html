@@ -8,7 +8,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h4 mb-0">{{ req.req_id }} {{ req.title }}
-    {% if req.type == "Data check" %}<span class="badge text-bg-success align-middle">{{ req.type }}</span>{% elif req.type == "Evidence" %}<span class="badge text-bg-warning align-middle">{{ req.type }}</span>{% else %}<span class="badge text-bg-danger align-middle">{{ req.type }}</span>{% endif %}
+    {% if req.type == "Data check" %}<span class="badge text-bg-success align-middle">{{ req.type }}</span>{% elif req.type == "Evidence" %}<span class="badge text-bg-warning align-middle">{{ req.type }}</span>{% elif req.type == "Text info" %}<span class="badge text-bg-secondary align-middle">{{ req.type }}</span>{% else %}<span class="badge text-bg-danger align-middle">{{ req.type }}</span>{% endif %}
     <span class="badge text-bg-light border align-middle">{{ req.status }}</span>
   </h1>
   <div class="btn-group btn-group-sm" role="group" aria-label="Previous and next requirement">
