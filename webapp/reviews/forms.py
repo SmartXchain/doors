@@ -4,7 +4,7 @@ from reviews.services import available_profiles
 
 
 class UploadForm(forms.Form):
-    name = forms.CharField(max_length=200, label="Specification name",
+    name = forms.CharField(max_length=200, label="Requirement name",
                            widget=forms.TextInput(attrs={"class": "form-control"}))
     file = forms.FileField(label="CSV file (row number, text)",
                            error_messages={"required": "Choose a CSV file to upload"},

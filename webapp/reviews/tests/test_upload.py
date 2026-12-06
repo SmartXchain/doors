@@ -80,3 +80,10 @@ class UploadTests(TestCase):
         r = self.post(name="Win", profile="generic", file=csv_file(b"1,3.1 Paint. Caf\xe9 parts shall be red.\n"))
         spec = Specification.objects.get(name="Win")
         self.assertIn("Café", Requirement.objects.get(spec=spec).source_text)
+
+
+class UploadLabelTests(TestCase):
+    def test_name_label_is_requirement_name(self):
+        r = self.client.get("/upload/")
+        self.assertContains(r, "Requirement name")
+        self.assertNotContains(r, "Specification name")

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h3 mb-0">Requirements reviews</h1>
-  <a href="{% url 'upload' %}" class="btn btn-primary">Upload specification</a>
+  <a href="{% url 'upload' %}" class="btn btn-primary">Upload file</a>
 </div>
 {% for g in groups %}
 <h2 class="h5 mt-4" id="{{ g.anchor }}">{{ g.label }}</h2>

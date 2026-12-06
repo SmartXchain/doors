@@ -26,7 +26,8 @@ class LandingTests(TestCase):
         spec = load()
         r = self.client.get("/")
         self.assertContains(r, f'href="/specs/{spec.pk}/"')
-        self.assertContains(r, "Upload specification")
+        self.assertContains(r, "Upload file")
+        self.assertNotContains(r, "Upload specification")
         self.assertContains(r, "<td>10</td>", html=True)
 
 
