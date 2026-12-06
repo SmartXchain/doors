@@ -30,8 +30,10 @@ class Profile(BaseModel):
     include_prefixes: list[str] = []
     exclude_prefixes: list[str] = []
     area_rules: list[AreaRule] = []
-    requirement_words: list[str] = ["shall", "must", "will"]
-    nonmandatory_words: list[str] = ["should", "may"]
+    requirement_words: list[str] = ["shall", "must", "will"]   # legacy; use strength_words
+    nonmandatory_words: list[str] = ["should", "may"]          # legacy; unused
+    document_kind: Literal["specification", "standard", "handbook"] = "specification"
+    strength_words: dict[str, list[str]] = {}                  # strength -> words, overrides the knowledge base
     patterns_file: Optional[str] = None
 
     _base_dir: Optional[Path] = PrivateAttr(default=None)
@@ -47,6 +49,16 @@ class Profile(BaseModel):
         if self.include_prefixes and not any(_prefix_match(req_id, p) for p in self.include_prefixes):
             return False
         return not any(_prefix_match(req_id, p) for p in self.exclude_prefixes)
+
+    def knowledge(self, kb):
+        """The knowledge base with this profile's word overrides applied."""
+        overrides = dict(self.strength_words)
+        if "requirement_words" in self.model_fields_set and "Mandatory" not in overrides:
+            mandatory = kb.strength("Mandatory").words
+            extra = [w.lower() for w in self.requirement_words if w.lower() not in mandatory]
+            if extra:
+                overrides["Mandatory"] = list(mandatory) + extra
+        return kb.with_overrides(overrides)
 
     @property
     def patterns_path(self) -> Optional[Path]:

@@ -22,7 +22,7 @@ def test_fixture_strengths():
 
 def test_loads_version_and_fingerprint():
     k = kb()
-    assert k.version == 6
+    assert k.version == 7
     assert k.sha256 == hashlib.sha256(DEFAULT_KB.read_bytes()).hexdigest()
 
 
@@ -46,3 +46,9 @@ def test_with_overrides_moves_word():
     assert sentence_strength("The contractor will provide drawings.", k) == "Mandatory"
     declarative = next(s for s in k.strengths if s.name == "Declarative")
     assert "will" not in declarative.words
+
+
+def test_preferred_is_recommended():
+    k = kb()
+    assert sentence_strength("Planetary or epicyclic gearing is preferred to worm gearing.", k) == "Recommended"
+    assert sentence_strength("Stainless springs are preferred where conductivity is not needed.", k) == "Recommended"

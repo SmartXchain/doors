@@ -10,7 +10,7 @@
 #   file fingerprint it was translated with (see the design), so results can be reproduced.
 # - Profiles may override `strength_words` per customer; nothing else here is overridden.
 
-version: 6
+version: 7
 date: 2026-12-06
 
 sources:
@@ -73,7 +73,7 @@ strengths:
     translate: false
   - name: Recommended
     meaning: Recommended practice; nonmandatory, but the engineer records adopt or justify.
-    phrases: ["is recommended", "are recommended"]
+    phrases: ["is recommended", "are recommended", "is preferred", "are preferred"]
     words: [should]
     source: MIL-STD-961E 4.6.6j / MIL-STD-962D 4.7.6j ("should" and "may" express nonmandatory provisions)
     translate: false
@@ -157,6 +157,7 @@ document_types:
 sections:
   # "Shall" must not appear in spec sections 1, 2, 6 (MIL-STD-961E 4.6.6h) or in
   # standard sections 1, 2, 3, 6 (MIL-STD-962D 4.7.6h); a "shall" there is flagged.
+  shall_not_allowed_source: "MIL-STD-961E 4.6.6h / MIL-STD-962D 4.7.6h"
   specification:
     "1": {name: Scope, strength_cap: Descriptive}
     "2": {name: Applicable documents, strength_cap: Descriptive, note: "References only; requirements come from where they are cited."}
