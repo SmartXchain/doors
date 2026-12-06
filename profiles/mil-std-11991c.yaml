@@ -6,6 +6,12 @@ mode: numbered
 # Kind of document (MIL-STD-962 standard): sets which sections may not hold requirements.
 document_kind: standard
 
+# Requirement words come from standards/definitions.yaml (shall/must Mandatory, should
+# Recommended, may Permissive, will Declarative, can Capability). To move a word for a
+# customer who uses it differently, add for example:
+#   strength_words:
+#     Mandatory: [shall, must, will]
+
 # A requirement starts with a section number and a title ending in a period:
 #   "4.4.1 Procurement. Documented procedures..."   "C.3.4.1 Lead-free Tin Alloy.Tin alloy..."
 id_regex: '^(?P<id>(?:\d+|[A-F])(?:\.\d+)+)\.?\s+(?P<title>[A-Z][^.]{0,120}?)\.\s*(?P<rest>.*)$'

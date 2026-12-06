@@ -204,3 +204,19 @@ def test_pattern_on_descriptive_text_translated_and_flagged():
 def test_descriptive_without_pattern_informational():
     r = req("The supplier is a division of ACME.", rid="Q.2")
     assert T.translate(r, classify_all([r], KB, "specification")[0]).type == "Informational"
+
+
+def test_pattern_on_capability_text_translated_and_flagged():
+    # MIL-STD-11991C C.2.5.3: a restriction worded with "can" under a prohibited-items list
+    r = req("Use of lock washers. Lock Washers can be used only as described in section 5.", rid="Q.3")
+    cls = classify_all([r], KB, "specification")[0]
+    assert cls.strength == "Capability"
+    t = T.translate(r, cls)
+    assert t.translated_by.startswith("PROHIBIT_USE")
+    assert t.strength == "Mandatory"
+    assert any(f.startswith("mandatory by pattern PROHIBIT_USE") and "Capability" in f for f in t.flags)
+
+
+def test_permissive_text_with_pattern_stays_informational():
+    r = req("Use of PVC insulation. PVC may be used.", rid="Q.4")
+    assert T.translate(r, classify_all([r], KB, "specification")[0]).type == "Informational"

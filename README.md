@@ -65,6 +65,38 @@ Example: `python run.py mil-std-11991.csv --profile profiles/mil-std-11991c.yaml
 "Needs manual translation" means no pattern matched. The engineer writes the
 code by hand, or adds a pattern (below) so the next run covers it.
 
+## Requirement strength and the knowledge base
+
+`standards/definitions.yaml` holds every definition and rule the translator uses
+beyond the profile and patterns: requirement words and their strength, list
+lead-ins, document types, sections that may not hold requirements, quality terms
+(key characteristic, not applicable, ...) and the TDP deliverables. Its entries are
+paraphrased; each names its source document in `source`. The same text and the same
+file version always give the same result.
+
+| Strength | Words (default) | Type after translation |
+|---|---|---|
+| Mandatory | shall, must, shall not | Data check / Evidence / Needs manual translation |
+| Recommended | should, is recommended, is preferred | Recommendation (adopt with code, or mark Not applicable) |
+| Permissive | may, need not, is not required, is optional | Informational, code blank |
+| Declarative | will | Informational |
+| Capability | can, could | Informational |
+| Descriptive | none of these | Informational |
+
+- A requirement's strength is that of its strongest sentence. List items under a
+  "shall ... the following:" lead-in are Mandatory; so is text under a heading such as
+  "Prohibited ...". Sections that may not hold requirements are capped.
+- Descriptive or Capability text that a translation pattern still recognises (for
+  example "Use of PVC insulation.") is translated and flagged
+  `mandatory by pattern ...; confirm it is a requirement`.
+- **Changing the file**: edit it, then bump `version`. Every upload and review CSV
+  records the version (and the web app its SHA-256), so older reviews show which rules
+  they were made with.
+- **Per profile**: `document_kind: specification | standard | handbook` (handbooks are
+  capped at Recommended) and `strength_words:` to move words between strengths, e.g.
+  `strength_words: {Mandatory: [shall, must, will]}` for a customer who uses "will" as
+  a requirement.
+
 ## Writing a profile
 
 Copy `profiles/mil-std-11991c.yaml`, which is commented line by line. A profile sets:
@@ -79,6 +111,8 @@ Copy `profiles/mil-std-11991c.yaml`, which is commented line by line. A profile 
 | `include_prefixes`, `exclude_prefixes` | Which sections are in scope |
 | `area_rules` | Section prefix → Parts list / Material selection / Prohibited materials / Design requirements |
 | `patterns_file` | Extra patterns for this customer's wording, tried before the shared ones |
+| `document_kind` | specification / standard / handbook: which sections may hold requirements |
+| `strength_words` | Move requirement words between strengths (see above) |
 
 ## Adding a pattern
 
@@ -134,8 +168,27 @@ python manage.py runserver 127.0.0.1:8000     # open http://127.0.0.1:8000/
 - Reviewed and Approved need typed names and, for `rule(...)` code, one test expected to
   pass that passed and one expected to fail that failed, on the current code. Changing the
   code makes old tests stale and sets a signed-off requirement back to Draft.
-- **Download review CSV** on a spec page gives the same columns as before, so
-  `python run.py --check-review <file>` works on it.
+- **Upload** asks for the document type: **Specification** (customer) or **Technical data
+  package**. Both are processed the same way; the home page lists them in two groups.
+- Each requirement page starts with the requirement-word table, and the requirement words
+  in the original text are highlighted in their strength's colour.
+- **Sign-off rules (AS9100)** — engineers review one requirement at a time; quality approves:
+  - Approved by must be a different person from Reviewed by (independent approval).
+  - **Not applicable** needs a written justification. The engineer's Not applicable marks
+    the item Reviewed with its code blank; quality then approves it. Saving code on it
+    makes it Applicable and Draft again.
+  - A **Recommendation** cannot be Approved while its code is still `manual(...)`: adopt it
+    with code, or mark it Not applicable.
+  - **Key characteristic (AS9103)** needs a KC note and a KC owner. The translator only
+    suggests KCs; the engineer ticks the box.
+  - **Approve informational items** on a spec page approves every Informational item that
+    is already Reviewed, in one step; items reviewed under the approver's own name are
+    skipped and listed.
+- **Download review CSV** on a spec page gives the old columns first, then the quality
+  columns (document type, strength, applicability, justification, KC, deliverable, flags,
+  knowledge base version), so `python run.py --check-review <file>` works on it.
+- **After updating the code**, delete `db.sqlite3` and run `python manage.py migrate`
+  again: uploads are development data and are not migrated.
 
 Tests: `cd webapp && python manage.py test reviews`
 

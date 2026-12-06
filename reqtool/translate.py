@@ -111,9 +111,11 @@ class PatternTranslator:
                                code=f'manual("{_escape(req.req_id)}")', **extra)
         informational = Translation(req_id=req.req_id, type="Informational",
                                     translated_by=f"strength:{cls.strength}", code="", **extra)
-        if cls.strength not in ("Mandatory", "Descriptive"):
+        # Descriptive and Capability ("can") text is not a requirement by its words, but a
+        # translation pattern may still recognise one; Permissive/Declarative never are.
+        if cls.strength not in ("Mandatory", "Descriptive", "Capability"):
             return informational
-        descriptive = cls.strength == "Descriptive"
+        descriptive = cls.strength != "Mandatory"
         sentence_strength = {}
         for s, st in cls.sentences:
             sentence_strength.setdefault(" ".join(s.split()), st)
@@ -140,8 +142,8 @@ class PatternTranslator:
             # No requirement word, but a translation pattern recognises a requirement
             # (e.g. a "Use of X." list item): translate it and ask the engineer to confirm.
             extra = {**extra, "strength": "Mandatory",
-                     "flags": list(cls.flags) + [f"mandatory by pattern {pattern.id}: no requirement word; "
-                                                 "confirm it is a requirement"]}
+                     "flags": list(cls.flags) + [f"mandatory by pattern {pattern.id}: no mandatory word "
+                                                 f"({cls.strength}); confirm it is a requirement"]}
         used = [pattern.id]
         covered = {primary_index}
         for mod, rx in usable:
