@@ -1,5 +1,6 @@
 # Worked example profile: MIL-STD-11991C (Distribution A, public release).
-# Copy this file to start a profile for another customer's specification.
+# Seed: the web site loads this file once as Rev – and keeps later revisions in its database.
+# For run.py, copy it (or use Export YAML on the Profiles page) for another customer's specification.
 name: mil-std-11991c
 mode: numbered
 

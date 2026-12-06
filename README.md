@@ -149,16 +149,60 @@ manual("5.2.3")
 
 ## Web app (demo)
 
-A Django + SQLite app for reviewing in the browser: a list of specifications,
-an upload page, a summary per specification, and a page per requirement with
-code editing, sign-off and **saved pass/fail test data**.
+A Django + SQLite app for reviewing in the browser. The navigation bar has:
+
+| Page | What it is for |
+|---|---|
+| Home | Counts of uploads and of items waiting for review and approval; recent uploads |
+| Profiles | Create and revise customer profiles (below) |
+| Specifications / Data packages | Uploads of each document type, with **Upload file** |
+| Definitions | The definitions and rules the translator applies (read-only) |
+| Admin | Django admin: the people who may sign |
 
 ```bash
-. .venv/bin/activate
 cd webapp
-python manage.py migrate                      # first time only: creates db.sqlite3 in the repo root
-python manage.py runserver 127.0.0.1:8000     # open http://127.0.0.1:8000/
+uv run python manage.py migrate                 # first time, and after model changes
+uv run python manage.py createsuperuser         # once: the login for Admin only
+uv run python manage.py runserver 127.0.0.1:8000   # open http://127.0.0.1:8000/
 ```
+
+**Profiles on the site.** Profiles and the definitions live in the database. On first use
+the site loads `profiles/*.yaml` (each becomes **Rev –**) and records
+`standards/definitions.yaml`; after that the files are only seeds and examples.
+
+- **New profile** starts from generic's settings; give it a name (lower-case letters,
+  digits, dashes; fixed once created). **Edit** saves the **next revision** (–, A, B … Z,
+  AA …) with *Changed by* and *Reason for change*; older revisions never change. **Save as
+  new profile** copies one under a new name at Rev –.
+- Each setting has its own box with help and an example. On a sample CSV, **Suggest from
+  sample** fills the numbering and page header/footer boxes, and **Try on sample** shows the
+  requirements found, unassigned rows and counts per strength. Neither saves anything.
+- Saving is refused for invalid patterns, unknown areas, requirement words that drop
+  shall/must, a blank reason, no change at all, or when someone saved a newer revision
+  after you opened the page.
+- **Changes** on the Profiles list shows what each revision added and removed.
+  **Export YAML** on a revision downloads it for `run.py --profile` (its revision is
+  stamped in the review CSV).
+- If `standards/definitions.yaml` changes (bump its `version`), the next upload records the
+  new copy; earlier uploads keep the one they used.
+
+**Version stamps.** Every upload records its profile revision, its **data version** (upload
+date and time) and the definitions version. Pages and the review CSV (`profile`,
+`profile_rev`, `data_version`) show them as, for example,
+`mil-std-11991c Rev A · data 2026-12-06 14:05 · definitions v8`.
+
+**Re-translate.** When an upload's profile has a newer revision, its page offers
+**Re-translate with Rev X**. That makes a new upload from the same rows; the old one and its
+sign-offs are kept. A requirement whose text and automatic translation are unchanged carries
+over everything (code, status, names and dates, Not applicable, key characteristic, notes,
+tests); the others start at Draft with the reason and the old decisions shown. Requirements
+that disappeared are listed.
+
+**People (Admin).** Add people with a role: Engineer, Quality or Both. Once the list has
+anyone in it, Reviewed by and Not applicable need an Engineer, Approved by (single or bulk)
+needs Quality, and profile changes need an Engineer; other names are refused with "not in
+the people list — add them in Admin". While the list is empty any typed name is accepted.
+Only `/admin/` needs a login; the review pages have none yet.
 
 - Engineers use it through Remote Desktop on this machine; it only listens on 127.0.0.1.
 - **Bootstrap is loaded from the CDN** (cdn.jsdelivr.net), so the browser needs internet
@@ -169,7 +213,7 @@ python manage.py runserver 127.0.0.1:8000     # open http://127.0.0.1:8000/
   pass that passed and one expected to fail that failed, on the current code. Changing the
   code makes old tests stale and sets a signed-off requirement back to Draft.
 - **Upload** asks for the document type: **Specification** (customer) or **Technical data
-  package**. Both are processed the same way; the home page lists them in two groups.
+  package**. Both are processed the same way and listed on their own page.
 - Each requirement page starts with the requirement-word table, and the requirement words
   in the original text are highlighted in their strength's colour.
 - **Sign-off rules (AS9100)** — engineers review one requirement at a time; quality approves:
