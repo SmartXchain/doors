@@ -113,6 +113,10 @@ def export_review(request, pk):
             return spec.document_type
         if col == "kb_version":
             return str(spec.kb_version)
+        if col == "profile":
+            return spec.profile
+        if col in ("profile_rev", "data_version"):
+            return ""   # filled from the stored revision in Task 7
         if col == "key_characteristic":
             return "yes" if r.key_characteristic else "no"
         if col == "flags":

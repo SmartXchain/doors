@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 import yaml
-from pydantic import BaseModel, PrivateAttr
+from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError
 
 
 class AreaRule(BaseModel):
@@ -19,6 +19,8 @@ def _prefix_match(req_id: str, prefix: str) -> bool:
 
 
 class Profile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str
     mode: Literal["numbered", "sentence"] = "numbered"
     id_regex: str = ""
@@ -35,6 +37,7 @@ class Profile(BaseModel):
     document_kind: Literal["specification", "standard", "handbook"] = "specification"
     strength_words: dict[str, list[str]] = {}                  # strength -> words, overrides the knowledge base
     patterns_file: Optional[str] = None
+    revision: str = ""                                          # set in files exported from the site
 
     _base_dir: Optional[Path] = PrivateAttr(default=None)
 
@@ -68,31 +71,76 @@ class Profile(BaseModel):
         return base / self.patterns_file
 
 
-def _check_regex(key: str, pattern: str) -> re.Pattern:
+def check_profile(profile: Profile, kb=None) -> list[str]:
+    """Every problem with a profile's settings, as "<key>: <problem>"; empty list = OK."""
+    problems: list[str] = []
+
+    def rx(key: str, pattern: str, groups: set[str] = frozenset()):
+        try:
+            compiled = re.compile(pattern)
+        except re.error as exc:
+            problems.append(f"{key}: invalid regular expression {pattern!r}: {exc}")
+            return
+        missing = set(groups) - set(compiled.groupindex)
+        if missing:
+            problems.append(f"{key}: needs named groups {sorted(missing)} (e.g. (?P<id>...))")
+
+    if profile.mode == "numbered":
+        rx("id_regex", profile.id_regex, {"id", "rest"})
+    if profile.subitem_regex:
+        rx("subitem_regex", profile.subitem_regex, {"id", "rest"})
+    for key in ("heading_regex", "toc_regex", "rationale_regex"):
+        if getattr(profile, key):
+            rx(key, getattr(profile, key))
+    for i, pattern in enumerate(profile.remove_regexes):
+        rx(f"remove_regexes[{i}]", pattern)
+    if kb is not None:
+        try:
+            profile.knowledge(kb)
+        except ValueError as exc:
+            problems.append(str(exc) if str(exc).startswith("strength_words") else f"strength_words: {exc}")
+    return problems
+
+
+def profile_from_yaml(text: str, base_dir: Path) -> Profile:
+    """A profile from YAML text; ValueError naming the setting when it is not valid."""
     try:
-        return re.compile(pattern)
-    except re.error as exc:
-        raise ValueError(f"profile key {key}: invalid regular expression {pattern!r}: {exc}") from None
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"profile is not valid YAML: {exc}") from None
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        raise ValueError("profile must be a set of 'key: value' settings")
+    try:
+        profile = Profile(**data)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        key = ".".join(str(x) for x in first["loc"]) or "profile"
+        raise ValueError(f"{key}: {first['msg']}") from None
+    profile._base_dir = Path(base_dir)
+    problems = check_profile(profile)
+    if problems:
+        raise ValueError(f"profile key {problems[0]}")
+    return profile
+
+
+def next_revision(rev: str) -> str:
+    """Drawing-style revision after `rev`: - -> A, Z -> AA, AZ -> BA, ZZ -> AAA."""
+    if rev in ("", "-"):
+        return "A"
+    letters = [ord(c) - 64 for c in rev.upper()]
+    i = len(letters) - 1
+    while i >= 0 and letters[i] == 26:
+        letters[i] = 1
+        i -= 1
+    if i < 0:
+        letters.insert(0, 1)
+    else:
+        letters[i] += 1
+    return "".join(chr(n + 64) for n in letters)
 
 
 def load_profile(path: Path) -> Profile:
     path = Path(path)
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    profile = Profile(**data)
-    profile._base_dir = path.parent
-    if profile.mode == "numbered":
-        compiled = _check_regex("id_regex", profile.id_regex)
-        missing = {"id", "rest"} - set(compiled.groupindex)
-        if missing:
-            raise ValueError(f"profile key id_regex: needs named groups {sorted(missing)} (e.g. (?P<id>...))")
-    if profile.subitem_regex:
-        compiled = _check_regex("subitem_regex", profile.subitem_regex)
-        missing = {"id", "rest"} - set(compiled.groupindex)
-        if missing:
-            raise ValueError(f"profile key subitem_regex: needs named groups {sorted(missing)}")
-    for key in ("heading_regex", "toc_regex", "rationale_regex"):
-        if getattr(profile, key):
-            _check_regex(key, getattr(profile, key))
-    for i, rx in enumerate(profile.remove_regexes):
-        _check_regex(f"remove_regexes[{i}]", rx)
-    return profile
+    return profile_from_yaml(path.read_text(encoding="utf-8"), path.parent)

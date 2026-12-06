@@ -83,3 +83,17 @@ def test_full_mil_file_checks(tmp_path, capsys):
     recs = read_review_csv(review)
     assert {r.strength for r in recs} >= {"Mandatory", "Descriptive"}
     assert all(r.kb_version == "8" for r in recs)
+
+
+def test_version_columns_from_run(tmp_path):
+    import re
+    assert main([str(FIXTURES / "mil_sample.csv"), "--profile", MIL_PROFILE, "--out", str(tmp_path / "a")]) == 0
+    recs = read_review_csv(tmp_path / "a" / "mil-std-11991c-requirements-review-initial.csv")
+    assert {r.profile for r in recs} == {"mil-std-11991c"}
+    assert {r.profile_rev for r in recs} == {""}
+    assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", r.data_version) for r in recs)
+    prof = tmp_path / "rev.yaml"
+    prof.write_text((ROOT / "profiles" / "mil-std-11991c.yaml").read_text() + "\nrevision: B\n")
+    assert main([str(FIXTURES / "mil_sample.csv"), "--profile", str(prof), "--out", str(tmp_path / "b")]) == 0
+    recs = read_review_csv(tmp_path / "b" / "mil-std-11991c-requirements-review-initial.csv")
+    assert {r.profile_rev for r in recs} == {"B"}

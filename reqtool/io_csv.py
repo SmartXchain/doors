@@ -5,7 +5,7 @@ import csv
 import io
 from pathlib import Path
 
-from reqtool.models import LEGACY_REVIEW_COLUMNS, REVIEW_COLUMNS, ReviewRecord, Row
+from reqtool.models import LEGACY_REVIEW_COLUMNS, QUALITY_REVIEW_COLUMNS, REVIEW_COLUMNS, ReviewRecord, Row
 
 
 def _decode(data: bytes) -> str:
@@ -53,7 +53,7 @@ def read_review_csv(path: Path) -> list[ReviewRecord]:
     text = _decode(Path(path).read_bytes())
     reader = csv.reader(io.StringIO(text))
     header = next(reader, [])
-    if header not in (REVIEW_COLUMNS, LEGACY_REVIEW_COLUMNS):
+    if header not in (REVIEW_COLUMNS, QUALITY_REVIEW_COLUMNS, LEGACY_REVIEW_COLUMNS):
         raise ValueError(f"{path}: columns {header} do not match the review columns {REVIEW_COLUMNS}")
     records = []
     for cells in reader:

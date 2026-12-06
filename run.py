@@ -76,7 +76,10 @@ def main(argv: list[str] | None = None) -> int:
     classes = classify_all(reqs, kb, profile.document_kind, heading_map(seg.headings))
     translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS), kb=kb)
     translations = [translator.translate(r, c) for r, c in zip(reqs, classes)]
-    records = to_review_records(reqs, translations, kb_version=kb.version)
+    import datetime
+    records = to_review_records(reqs, translations, kb_version=kb.version, profile=profile.name,
+                                profile_rev=profile.revision,
+                                data_version=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
 
     table, counts = coverage_table(reqs, translations), pattern_counts(translations)
     write_coverage_csv(out / f"{name}-coverage-report.csv", table, counts)

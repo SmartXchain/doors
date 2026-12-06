@@ -18,7 +18,8 @@ def same_person(a: str, b: str) -> bool:
 
 
 def to_review_records(reqs: list[Requirement], translations: list[Translation],
-                      document_type: str = "Specification", kb_version: int | str = "") -> list[ReviewRecord]:
+                      document_type: str = "Specification", kb_version: int | str = "",
+                      profile: str = "", profile_rev: str = "", data_version: str = "") -> list[ReviewRecord]:
     by_id = {t.req_id: t for t in translations}
     records = []
     for r in reqs:
@@ -32,6 +33,7 @@ def to_review_records(reqs: list[Requirement], translations: list[Translation],
             area=r.area, type=t.type, translated_by=t.translated_by, code=t.code,
             document_type=document_type, strength=t.strength, deliverable=t.deliverable,
             flags="; ".join(t.flags), kb_version=str(kb_version),
+            profile=profile, profile_rev=profile_rev, data_version=data_version,
         ))
     return records
 

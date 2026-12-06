@@ -118,5 +118,20 @@ def test_review_columns_appended():
     assert REVIEW_COLUMNS[:15] == ["req_id", "title", "source_rows", "source_text", "area", "type",
                                    "translated_by", "categories", "code", "status", "reviewed_by",
                                    "reviewed_date", "approved_by", "approved_date", "notes"]
-    assert REVIEW_COLUMNS[15:] == ["document_type", "strength", "applicability", "na_justification",
+    assert REVIEW_COLUMNS[15:25] == ["document_type", "strength", "applicability", "na_justification",
                                    "key_characteristic", "kc_note", "kc_owner", "deliverable", "flags", "kb_version"]
+
+
+def test_new_version_columns(tmp_path):
+    assert REVIEW_COLUMNS[-3:] == ["profile", "profile_rev", "data_version"]
+    import csv
+    old = REVIEW_COLUMNS[:-3]
+    p = tmp_path / "r.csv"
+    with open(p, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(old)
+        rec = ReviewRecord(req_id="1.1", code='evidence("1.1")', type="Evidence").model_dump()
+        w.writerow([rec[c] for c in old])
+    recs = read_review_csv(p)
+    assert recs[0].profile_rev == ""
+    assert check_review(recs) == []

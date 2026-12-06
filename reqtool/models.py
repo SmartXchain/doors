@@ -12,8 +12,11 @@ REVIEW_COLUMNS: list[str] = [
     # quality fields (appended so older files keep their column positions)
     "document_type", "strength", "applicability", "na_justification",
     "key_characteristic", "kc_note", "kc_owner", "deliverable", "flags", "kb_version",
+    # version stamps (appended)
+    "profile", "profile_rev", "data_version",
 ]
 LEGACY_REVIEW_COLUMNS: list[str] = REVIEW_COLUMNS[:15]
+QUALITY_REVIEW_COLUMNS: list[str] = REVIEW_COLUMNS[:25]
 
 AREAS = ["Parts list", "Material selection", "Prohibited materials",
          "Design requirements", "Other"]
@@ -85,6 +88,9 @@ class ReviewRecord(BaseModel):
     deliverable: str = ""
     flags: str = ""          # one flag per "; "
     kb_version: str = ""
+    profile: str = ""
+    profile_rev: str = ""
+    data_version: str = ""
 
 
 def format_rows(rows: list[int]) -> str:

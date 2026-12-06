@@ -65,3 +65,9 @@ def test_override_cannot_drop_shall_or_must():
         load_knowledge().with_overrides({"Mandatory": ["will"]})
     kb = load_knowledge().with_overrides({"Mandatory": ["shall", "must", "will"]})
     assert "will" not in kb.strength("Declarative").words
+
+
+def test_knowledge_from_bytes():
+    from reqtool.knowledge import DEFAULT_KB, knowledge_from_bytes
+    k = knowledge_from_bytes(DEFAULT_KB.read_bytes())
+    assert (k.version, k.sha256) == (load_knowledge().version, load_knowledge().sha256)

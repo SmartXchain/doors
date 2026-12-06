@@ -63,12 +63,21 @@ class Knowledge(BaseModel):
         return next(s for s in self.strengths if s.name == name)
 
 
-@lru_cache(maxsize=8)
-def _load(path: str, mtime: float) -> Knowledge:
-    data = Path(path).read_bytes()
+def knowledge_from_bytes(data: bytes) -> Knowledge:
+    """A knowledge base from the content of a definitions file (e.g. one stored in a database)."""
+    return _from_bytes(bytes(data))
+
+
+@lru_cache(maxsize=16)
+def _from_bytes(data: bytes) -> Knowledge:
     raw = yaml.safe_load(data)
     return Knowledge(version=int(raw["version"]), sha256=hashlib.sha256(data).hexdigest(), raw=raw,
                      strengths=[StrengthDef(**s) for s in raw["strengths"]])
+
+
+@lru_cache(maxsize=8)
+def _load(path: str, mtime: float) -> Knowledge:
+    return _from_bytes(Path(path).read_bytes())
 
 
 def load_knowledge(path: Path = DEFAULT_KB) -> Knowledge:
