@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import hashlib
 import re
 import io
 
@@ -16,7 +17,7 @@ from reqtool.profile import load_profile
 from reqtool.review import to_review_records
 from reqtool.knowledge import classify_all, heading_map, load_knowledge
 from reqtool.translate import PatternTranslator
-from reviews.models import Requirement, SourceRow, Specification
+from reviews.models import DefinitionsVersion, Profile, ProfileRevision, Requirement, SourceRow, Specification
 
 PROFILES_DIR = settings.REPO_ROOT / "profiles"
 SHARED_PATTERNS = settings.REPO_ROOT / "patterns" / "shared.yaml"
@@ -26,8 +27,43 @@ class UploadError(Exception):
     """A problem with an uploaded specification, worded for the user."""
 
 
+def _sha(text: str) -> str:
+    import hashlib
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def ensure_seeded() -> None:
+    """First use: every profiles/*.yaml becomes a profile at Rev -."""
+    if Profile.objects.exists():
+        return
+    with transaction.atomic():
+        for path in sorted(PROFILES_DIR.glob("*.yaml")):
+            text = path.read_text(encoding="utf-8")
+            prof = load_profile(path)
+            profile = Profile.objects.create(name=prof.name)
+            ProfileRevision.objects.create(profile=profile, rev="-", settings_yaml=text, sha256=_sha(text),
+                                           changed_by="initial import", reason=f"Imported from profiles/{path.name}")
+
+
+def current_definitions() -> DefinitionsVersion:
+    """The definitions in use: the latest recorded copy, recording the file again when it changed."""
+    from reqtool.knowledge import DEFAULT_KB
+    data = DEFAULT_KB.read_bytes()
+    latest = DefinitionsVersion.objects.order_by("-loaded_at", "-pk").first()
+    sha = hashlib.sha256(data).hexdigest()
+    if latest is not None and latest.sha256 == sha:
+        return latest
+    existing = DefinitionsVersion.objects.filter(sha256=sha).first()
+    if existing is not None:
+        return existing
+    kb = load_knowledge(DEFAULT_KB)
+    return DefinitionsVersion.objects.create(version=kb.version, content=data.decode("utf-8"), sha256=sha,
+                                             loaded_by="definitions file")
+
+
 def available_profiles() -> list[str]:
-    names = sorted(p.stem for p in PROFILES_DIR.glob("*.yaml"))
+    ensure_seeded()
+    names = sorted(Profile.objects.values_list("name", flat=True))
     if "generic" in names:
         names.remove("generic")
         names.insert(0, "generic")
@@ -79,10 +115,15 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
     if profile_name not in available_profiles():
         raise UploadError(f"Unknown profile {profile_name!r}")
     rows = read_upload(data, file_name)
-    profile = load_profile(PROFILES_DIR / f"{profile_name}.yaml")
+    revision = Profile.objects.get(name=profile_name).latest
+    definitions = current_definitions()
+    try:
+        profile = revision.settings()
+    except ValueError as exc:
+        raise UploadError(f"Profile {profile_name!r}: {exc}") from None
     seg = segment(rows, profile)
     try:
-        kb = profile.knowledge(load_knowledge())
+        kb = profile.knowledge(definitions.knowledge())
     except ValueError as exc:
         raise UploadError(f"Profile {profile_name!r}: {exc}") from None
     classes = classify_all(seg.requirements, kb, profile.document_kind, heading_map(seg.headings))
@@ -95,7 +136,8 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
     with transaction.atomic():
         spec = Specification.objects.create(name=name, profile=profile_name, file_name=file_name,
                                             document_type=document_type, kb_version=kb.version,
-                                            kb_sha256=kb.sha256)
+                                            kb_sha256=definitions.sha256, profile_revision=revision,
+                                            definitions=definitions)
         SourceRow.objects.bulk_create(
             SourceRow(spec=spec, number=r.number, text=r.text, assigned=r.number in assigned) for r in rows)
         Requirement.objects.bulk_create(
@@ -103,7 +145,8 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
                         source_rows=rec.source_rows, source_text=rec.source_text, area=rec.area,
                         type=rec.type, translated_by=rec.translated_by, categories=rec.categories,
                         code=rec.code, status=rec.status, strength=t.strength, deliverable=t.deliverable,
-                        flags="\n".join(t.flags), kc_suggestion=t.kc_suggestion[:300])
+                        flags="\n".join(t.flags), kc_suggestion=t.kc_suggestion[:300],
+                        auto_type=rec.type, auto_translated_by=rec.translated_by, auto_code=rec.code)
             for i, (rec, t) in enumerate(zip(records, translations)))
     return spec
 
@@ -204,15 +247,14 @@ def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_b
 
 
 def spec_knowledge(spec: Specification):
-    """The knowledge base as this spec's profile sees it (its strength_words applied)."""
-    kb = load_knowledge()
-    path = PROFILES_DIR / f"{spec.profile}.yaml"
-    if path.exists():
-        try:
-            return load_profile(path).knowledge(kb)
-        except ValueError:
-            pass
-    return kb
+    """The knowledge base as this spec was translated with (its profile revision's words applied)."""
+    kb = spec.definitions.knowledge() if spec.definitions else load_knowledge()
+    if spec.profile_revision is None:
+        return kb
+    try:
+        return spec.profile_revision.settings().knowledge(kb)
+    except ValueError:
+        return kb
 
 
 def approve_informational(spec: Specification, approved_by: str, ids: list[str]) -> tuple[list[str], list[str]]:

@@ -8,6 +8,98 @@ DOCUMENT_TYPE_CHOICES = [(d, d) for d in DOCUMENT_TYPES]
 APPLICABILITY_CHOICES = [(a, a) for a in APPLICABILITY]
 EXPECTED_CHOICES = [("pass", "Pass"), ("fail", "Fail")]
 ACTUAL_CHOICES = EXPECTED_CHOICES + [("error", "Error")]
+ROLES = ["Engineer", "Quality", "Both"]
+
+
+class Person(models.Model):
+    """Someone who may sign (managed in Django admin)."""
+    name = models.CharField(max_length=200, unique=True)
+    role = models.CharField(max_length=20, choices=[(r, r) for r in ROLES])
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "people"
+
+    def __str__(self):
+        return f"{self.name} ({self.role})"
+
+
+class Profile(models.Model):
+    """A customer document profile; its settings live in insert-only revisions."""
+    name = models.CharField(max_length=100, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def latest(self) -> "ProfileRevision":
+        return self.revisions.order_by("-created_at", "-pk").first()
+
+
+class InsertOnly(models.Model):
+    """Rows that are written once and never changed or deleted."""
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ValueError(f"{type(self).__name__} records cannot be changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError(f"{type(self).__name__} records cannot be changed")
+
+
+class ProfileRevision(InsertOnly):
+    profile = models.ForeignKey(Profile, on_delete=models.PROTECT, related_name="revisions")
+    rev = models.CharField(max_length=10)            # "-", then A, B, ... Z, AA
+    settings_yaml = models.TextField()
+    sha256 = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    changed_by = models.CharField(max_length=200)
+    reason = models.TextField()
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [models.UniqueConstraint(fields=["profile", "rev"], name="unique_rev_per_profile")]
+
+    def __str__(self):
+        return f"{self.profile.name} Rev {self.label}"
+
+    @property
+    def label(self) -> str:
+        return "–" if self.rev == "-" else self.rev
+
+    def settings(self):
+        """The reqtool Profile for this revision."""
+        from django.conf import settings as dj
+        from reqtool.profile import profile_from_yaml
+        return profile_from_yaml(self.settings_yaml, dj.REPO_ROOT / "profiles")
+
+
+class DefinitionsVersion(InsertOnly):
+    """A recorded copy of standards/definitions.yaml (the translation knowledge base)."""
+    version = models.IntegerField()
+    content = models.TextField()
+    sha256 = models.CharField(max_length=64, unique=True)
+    loaded_at = models.DateTimeField(auto_now_add=True)
+    loaded_by = models.CharField(max_length=200)
+
+    class Meta:
+        ordering = ["loaded_at", "pk"]
+
+    def __str__(self):
+        return f"Definitions v{self.version}"
+
+    def knowledge(self):
+        from reqtool.knowledge import knowledge_from_bytes
+        return knowledge_from_bytes(self.content.encode("utf-8"))
 
 
 class Specification(models.Model):
@@ -19,6 +111,21 @@ class Specification(models.Model):
     document_type = models.CharField(max_length=40, choices=DOCUMENT_TYPE_CHOICES, default="Specification")
     kb_version = models.IntegerField(default=0)      # knowledge base version used to translate
     kb_sha256 = models.CharField(max_length=64, blank=True)
+    profile_revision = models.ForeignKey(ProfileRevision, on_delete=models.PROTECT, null=True, related_name="uploads")
+    definitions = models.ForeignKey(DefinitionsVersion, on_delete=models.PROTECT, null=True, related_name="uploads")
+    retranslated_from = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True,
+                                          related_name="retranslations")
+
+    @property
+    def data_version(self) -> str:
+        from django.utils import timezone
+        return timezone.localtime(self.uploaded_at).strftime("%Y-%m-%d %H:%M") if self.uploaded_at else ""
+
+    @property
+    def translation_version(self) -> str:
+        rev = self.profile_revision.label if self.profile_revision else "?"
+        defs = self.definitions.version if self.definitions else self.kb_version
+        return f"{self.profile} Rev {rev} · data {self.data_version} · definitions v{defs}"
 
     @property
     def type_label(self) -> str:
@@ -73,6 +180,10 @@ class Requirement(models.Model):
     kc_owner = models.CharField(max_length=200, blank=True)
     deliverable = models.CharField(max_length=100, blank=True)
     flags = models.TextField(blank=True)   # one flag per line
+    auto_type = models.CharField(max_length=40, blank=True)          # what the translator produced,
+    auto_translated_by = models.CharField(max_length=200, blank=True)  # never edited (re-translate compares it)
+    auto_code = models.TextField(blank=True)
+    carry_note = models.CharField(max_length=200, blank=True)        # why it went to Draft on re-translate
 
     @property
     def flag_list(self) -> list[str]:
