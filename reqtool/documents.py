@@ -5,6 +5,7 @@ Pure functions: bytes in, rows and a report out. Nothing here reaches the networ
 from __future__ import annotations
 
 import io
+import re
 from typing import Literal, Optional
 
 from pydantic import BaseModel
@@ -66,9 +67,92 @@ def _pdf_pages(data: bytes) -> list[list[str]]:
         raise ConversionError(f"This file could not be read as PDF: {exc}") from None
 
 
+# "TABLE IV." / "TABLE 3." / "TABLE A-II." at the start of a line; a label must end with a period
+CAPTION_RX = re.compile(r"^TABLE\s+(?:[A-Z]-)?(?:[IVXLC]+|\d+)(?=\.(?:\s|$))")
+CONTENTS_RX = re.compile(r"\.{4,}")   # dot leaders: a list-of-tables entry, not a caption
+NO_TABLE = "caption found but no table could be read"
+
+
+def _table_quality(cells: list[list[Optional[str]]]) -> tuple[bool, str]:
+    """Whether pdfplumber's extracted cells are usable, and why not."""
+    if len(cells) < 2 or max((len(r) for r in cells), default=0) < 2:
+        return False, "fewer than 2 rows or columns came out"
+    flat = [c for r in cells for c in r]
+    empty = sum(1 for c in flat if c is None or not str(c).strip())
+    if empty * 2 > len(flat):
+        return False, f"{empty} of {len(flat)} cells came out empty"
+    return True, ""
+
+
+def _pdf_tables(data: bytes, n_pages: int) -> list[list[tuple[bool, str]]]:
+    """Per page, the quality of each table pdfplumber finds (no tables if it cannot read the file)."""
+    import pdfplumber
+    found: list[list[tuple[bool, str]]] = [[] for _ in range(n_pages)]
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            for i, page in enumerate(pdf.pages[:n_pages]):
+                found[i] = [_table_quality(t.extract()) for t in page.find_tables()]
+    except Exception:   # noqa: BLE001 — unreadable to pdfplumber: captions then show as not extracted
+        pass
+    return found
+
+
+def _table_notes(pages: list[list[str]], found: list[list[tuple[bool, str]]]) -> list[TableNote]:
+    """Pair tables with their "TABLE …" captions; a caption with no table is a note too.
+
+    A caption with no table on its page may belong to a table at the top of the next page.
+    A label seen before (a continued table) is merged into its first note, and so is a
+    table with no caption that comes first on the page right after a page with a table."""
+    notes: list[TableNote] = []
+    by_label: dict[str, TableNote] = {}
+
+    def merge(note: TableNote, page: int, ok: bool, reason: str) -> None:
+        if note.ok and not ok:
+            note.ok, note.reason = False, f"{reason} on page {page}"
+
+    def add(label: str, page: int, ok: bool, reason: str, captioned: bool) -> TableNote:
+        if captioned and label in by_label:
+            merge(by_label[label], page, ok, reason)
+            return by_label[label]
+        note = TableNote(label=label, where=f"page {page}", page=page, ok=ok, reason=reason)
+        notes.append(note)
+        if captioned:
+            by_label[label] = note
+        return note
+
+    pending: list[tuple[str, int]] = []
+    last: TableNote | None = None          # the table on the previous page, if it had one
+    for n, (lines, tables) in enumerate(zip(pages, found), start=1):
+        captions = [m.group(0) for m in (CAPTION_RX.match(line) for line in lines
+                                         if not CONTENTS_RX.search(line)) if m]
+        queue = pending + [(c, n) for c in captions]
+        pending = []
+        current: TableNote | None = None
+        for i, (ok, reason) in enumerate(tables):
+            if queue:
+                label, _ = queue.pop(0)
+                current = add(label, n, ok, reason, captioned=True)
+            elif i == 0 and last is not None:
+                merge(last, n, ok, reason)
+                current = last
+            else:
+                current = add(f"Table on page {n}", n, ok, reason, captioned=False)
+        last = current
+        for label, cap_page in queue:
+            if cap_page == n:
+                pending.append((label, cap_page))
+            elif label not in by_label:
+                add(label, cap_page, False, NO_TABLE, captioned=True)
+    for label, cap_page in pending:
+        if label not in by_label:
+            add(label, cap_page, False, NO_TABLE, captioned=True)
+    return notes
+
+
 def pdf_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
     pages = _pdf_pages(data)
     report = DocumentReport(kind="pdf", pages=len(pages))
+    report.tables = _table_notes(pages, _pdf_tables(data, len(pages)))
     rows: list[Row] = []
     for n, lines in enumerate(pages, start=1):
         if sum(len(line.replace(" ", "")) for line in lines) < MIN_PAGE_CHARS:
