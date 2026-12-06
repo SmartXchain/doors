@@ -104,10 +104,37 @@ evidence("4.4.1", needs = "Documented procedure: ...", check = "manual")
 manual("5.2.3")
 ```
 
+## Web app (demo)
+
+A Django + SQLite app for reviewing in the browser: a list of specifications,
+an upload page, a summary per specification, and a page per requirement with
+code editing, sign-off and **saved pass/fail test data**.
+
+```bash
+. .venv/bin/activate
+cd webapp
+python manage.py migrate                      # first time only: creates db.sqlite3 in the repo root
+python manage.py runserver 127.0.0.1:8000     # open http://127.0.0.1:8000/
+```
+
+- Engineers use it through Remote Desktop on this machine; it only listens on 127.0.0.1.
+- **Bootstrap is loaded from the CDN** (cdn.jsdelivr.net), so the browser needs internet
+  access for styling. Replace it with a local copy before it goes inside the building.
+- Settings come from environment variables (for the later Docker step):
+  `REVIEW_DB` (SQLite path), `REVIEW_DEBUG` (1/0), `REVIEW_SECRET_KEY`.
+- Reviewed and Approved need typed names and, for `rule(...)` code, one test expected to
+  pass that passed and one expected to fail that failed, on the current code. Changing the
+  code makes old tests stale and sets a signed-off requirement back to Draft.
+- **Download review CSV** on a spec page gives the same columns as before, so
+  `python run.py --check-review <file>` works on it.
+
+Tests: `cd webapp && python manage.py test reviews`
+
 ## Development
 
 ```bash
-pytest -q                             # Python tests
+pytest -q                             # translator tests
+(cd webapp && python manage.py test reviews)   # web app tests
 node --test tests/js/*.test.mjs       # review page logic tests (Node, development only)
 ```
 
