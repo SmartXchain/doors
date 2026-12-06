@@ -130,7 +130,11 @@ def _translate_into(name: str, rows: list[Row], file_name: str, revision: Profil
         raise UploadError(f"Profile {profile_name!r}: {exc}") from None
     seg = segment(rows, profile)
     classes = classify_all(seg.requirements, kb, profile.document_kind, heading_map(seg.headings))
-    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS), kb=kb)
+    try:
+        patterns = load_patterns(profile.patterns_path, SHARED_PATTERNS)
+    except (OSError, ValueError) as exc:
+        raise UploadError(f"Profile {profile_name!r}: patterns file: {exc}") from None
+    translator = PatternTranslator(patterns, kb=kb)
     translations = [translator.translate(r, c) for r, c in zip(seg.requirements, classes)]
     records = to_review_records(seg.requirements, translations, document_type=document_type,
                                 kb_version=kb.version)
@@ -194,15 +198,17 @@ def retranslate(spec: Specification, new_name: str) -> Specification:
                 req.carry_note = "new requirement"
             elif prev.source_text != req.source_text:
                 req.carry_note = "text changed"
-            elif (prev.auto_type, prev.auto_translated_by, prev.auto_code) != (
-                    req.auto_type, req.auto_translated_by, req.auto_code):
+            elif (prev.auto_type, prev.auto_translated_by, prev.auto_code, prev.flags, prev.strength) != (
+                    req.auto_type, req.auto_translated_by, req.auto_code, req.flags, req.strength):
                 req.carry_note = "translation changed"
             else:
                 for field in CARRIED:
                     setattr(req, field, getattr(prev, field))
-                ReqTest.objects.bulk_create(
-                    ReqTest(requirement=req, inputs=t.inputs, expected=t.expected, actual=t.actual, detail=t.detail,
-                            code_snapshot=t.code_snapshot, tested_by=t.tested_by) for t in prev.tests.all())
+                for t in prev.tests.all():
+                    copy = ReqTest.objects.create(requirement=req, inputs=t.inputs, expected=t.expected,
+                                                  actual=t.actual, detail=t.detail, code_snapshot=t.code_snapshot,
+                                                  tested_by=t.tested_by)
+                    ReqTest.objects.filter(pk=copy.pk).update(run_at=t.run_at)   # keep when it was run
             req.save()
     return new
 

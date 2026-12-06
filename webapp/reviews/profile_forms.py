@@ -13,6 +13,8 @@ from reqtool.profile import Profile as ProfileSettings, check_profile
 from reviews.models import Profile
 
 NAME_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+RESERVED = {"new"}   # /profiles/new/ is the create page
+UNSHOWN = ("requirement_words", "nonmandatory_words")   # kept from the base revision, no box
 LIST_KEYS = ("remove_regexes", "include_prefixes", "exclude_prefixes")
 TEXT = {"class": "form-control font-monospace", "spellcheck": "false"}
 
@@ -27,6 +29,20 @@ def _patterns_choices(current: str | None) -> list[tuple[str, str]]:
     if current and current not in dict(choices):
         choices.append((current, current))
     return choices
+
+
+def patterns_problem(profile: ProfileSettings) -> str | None:
+    """Why the profile's patterns file cannot be used, or None."""
+    path = profile.patterns_path
+    if path is None:
+        return None
+    root = (dj.REPO_ROOT / "patterns").resolve()
+    path = path.resolve()
+    if path.parent != root or path.suffix != ".yaml":
+        return "Choose a patterns file from the patterns folder"
+    if not path.is_file():
+        return f"{path.name} is not in the patterns folder"
+    return None
 
 
 class ProfileForm(forms.Form):
@@ -53,8 +69,9 @@ class ProfileForm(forms.Form):
     sample = forms.FileField(required=False, widget=forms.ClearableFileInput(attrs={"class": "form-control",
                                                                                      "accept": ".csv"}))
 
-    def __init__(self, *args, with_name: bool = True, kb=None, action: str = "save", **kwargs):
+    def __init__(self, *args, with_name: bool = True, kb=None, action: str = "save", base=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.base = base
         self.with_name = with_name
         self.kb = kb
         self.saving = action == "save"
@@ -63,8 +80,8 @@ class ProfileForm(forms.Form):
                 self.fields[key].required = False
         if not with_name:
             del self.fields["name"]
-        current = (self.data.get("patterns_file") if self.is_bound else self.initial.get("patterns_file")) or ""
-        self.fields["patterns_file"].choices = _patterns_choices(current)
+        # only the files in patterns/ and the stored value: never a posted path
+        self.fields["patterns_file"].choices = _patterns_choices(self.initial.get("patterns_file") or "")
         self.settings: ProfileSettings | None = None
 
     @staticmethod
@@ -86,6 +103,8 @@ class ProfileForm(forms.Form):
             return name
         if not NAME_RX.match(name):
             raise forms.ValidationError("Use lower-case letters, digits and dashes, e.g. acme-spec")
+        if name in RESERVED:
+            raise forms.ValidationError(f"{name!r} is reserved; choose another name")
         if Profile.objects.filter(name=name).exists():
             raise forms.ValidationError(f"A profile named {name} already exists")
         return name
@@ -132,6 +151,10 @@ class ProfileForm(forms.Form):
             words[strength.strip()] = [w.strip().lower() for w in rest.split(",") if w.strip()]
         values["strength_words"] = words
         values["patterns_file"] = data.get("patterns_file") or None
+        if self.base is not None:
+            for key in UNSHOWN:
+                if key in self.base.model_fields_set:
+                    values[key] = getattr(self.base, key)
         if self.errors:
             return data
         try:
@@ -142,6 +165,9 @@ class ProfileForm(forms.Form):
                 self.add_error(key if key in self.fields else None, err["msg"])
             return data
         profile._base_dir = dj.REPO_ROOT / "profiles"
+        problem = patterns_problem(profile)
+        if problem:
+            self.add_error("patterns_file", problem)
         for problem in check_profile(profile, self.kb):
             key, _, msg = problem.partition(": ")
             key = re.sub(r"\[\d+\]$", "", key)
@@ -156,7 +182,7 @@ class ProfileForm(forms.Form):
         defaults = ProfileSettings(name=p.name)
         out = {}
         for key in ProfileSettings.model_fields:
-            if key in ("revision", "requirement_words", "nonmandatory_words"):
+            if key == "revision" or (key in UNSHOWN and key not in p.model_fields_set):
                 continue
             value = getattr(p, key)
             if key != "name" and value == getattr(defaults, key):

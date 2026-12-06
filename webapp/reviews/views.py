@@ -116,8 +116,9 @@ def _profile_form_page(request, source_name: str, mode: str):
         initial["base_rev"] = latest.rev
     kb = current_definitions().knowledge()
     action = request.POST.get("action", "save")
+    base = latest.settings()
     form = ProfileForm(request.POST or None, request.FILES or None, initial=initial, with_name=mode != "edit",
-                       kb=kb, action=action)
+                       kb=kb, action=action, base=base)
     trial = None
     if request.method == "POST" and action in ("suggest", "try"):
         from reviews.services import UploadError, read_upload, suggest_settings, try_profile
@@ -138,7 +139,7 @@ def _profile_form_page(request, source_name: str, mode: str):
             for key in suggested:
                 if key in filled:
                     data[key] = filled[key]
-            form = ProfileForm(data, initial=initial, with_name=mode != "edit", kb=kb, action=action)
+            form = ProfileForm(data, initial=initial, with_name=mode != "edit", kb=kb, action=action, base=base)
             messages.info(request, f"Suggested from {f.name}; check every box before saving.")
         elif rows is not None and form.is_valid():
             trial = try_profile(form.settings, rows)
