@@ -2,8 +2,8 @@
 {% load strength %}
 {% block title %}{{ req.req_id }} — {{ spec.name }}{% endblock %}
 {% block breadcrumbs %}
-<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Home</a></li>
-<li class="breadcrumb-item"><a href="{% url 'spec_list' %}#{{ spec.type_anchor }}">{{ spec.type_label }}</a></li>
+<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+<li class="breadcrumb-item"><a href="{% url spec.type_url_name %}">{{ spec.type_label }}</a></li>
 <li class="breadcrumb-item"><a href="{% url 'spec_detail' spec.pk %}">{{ spec.name }}</a></li>
 <li class="breadcrumb-item active" aria-current="page">{{ req.req_id }} {{ req.title }}</li>
 {% endblock %}

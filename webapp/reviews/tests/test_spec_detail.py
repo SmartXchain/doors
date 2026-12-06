@@ -17,14 +17,14 @@ def load(name="Sample"):
 
 class LandingTests(TestCase):
     def test_empty_landing_prompts_upload(self):
-        r = self.client.get("/")
+        r = self.client.get("/specifications/")
         self.assertContains(r, "No specifications yet")
-        self.assertContains(r, 'href="/upload/"')
-        self.assertContains(r, 'breadcrumb-item active" aria-current="page">Home')
+        self.assertContains(r, 'href="/upload/?type=spec"')
+        self.assertContains(r, 'breadcrumb-item active" aria-current="page">Specifications')
 
     def test_landing_lists_spec(self):
         spec = load()
-        r = self.client.get("/")
+        r = self.client.get("/specifications/")
         self.assertContains(r, f'href="/specs/{spec.pk}/"')
         self.assertContains(r, "Upload file")
         self.assertNotContains(r, "Upload specification")

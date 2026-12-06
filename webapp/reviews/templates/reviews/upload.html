@@ -1,7 +1,7 @@
 {% extends "reviews/base.html" %}
 {% block title %}Upload file{% endblock %}
 {% block breadcrumbs %}
-<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Home</a></li>
+<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
 <li class="breadcrumb-item active" aria-current="page">Upload</li>
 {% endblock %}
 {% block content %}
@@ -22,7 +22,7 @@
       </div>
       {% endfor %}
       <button type="submit" class="btn btn-primary">Upload and translate</button>
-      <a href="{% url 'spec_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      <a href="{% url 'home' %}" class="btn btn-outline-secondary">Cancel</a>
     </form>
   </div>
 </div>

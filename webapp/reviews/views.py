@@ -15,22 +15,60 @@ from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import (UploadError, approve_informational, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
+from reviews.services import (UploadError, approve_informational, current_definitions, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
                               spec_summary)
 
 
+LISTS = {
+    "spec": {"type": "Specification", "label": "Specifications", "url_name": "spec_list"},
+    "tdp": {"type": "Technical data package", "label": "Data packages", "url_name": "tdp_list"},
+}
+
+
+def home(request):
+    from reviews.models import Requirement
+    reqs = Requirement.objects.all()
+    overview = {
+        "specifications": Specification.objects.filter(document_type="Specification").count(),
+        "data_packages": Specification.objects.filter(document_type="Technical data package").count(),
+        "draft": reqs.filter(status="Draft").count(),
+        "reviewed": reqs.filter(status="Reviewed").count(),
+        "approved": reqs.filter(status="Approved").count(),
+    }
+    recent = Specification.objects.order_by("-uploaded_at")[:8]
+    return render(request, "reviews/home.html", {"overview": overview, "recent": recent})
+
+
+def _upload_list(request, key):
+    meta = LISTS[key]
+    items = [{"spec": s, "summary": spec_summary(s)}
+             for s in Specification.objects.filter(document_type=meta["type"])]
+    return render(request, "reviews/upload_list.html", {"items": items, "list": meta, "key": key})
+
+
 def spec_list(request):
-    groups = [{"anchor": "tdp", "label": "Technical data packages", "type": "Technical data package", "items": []},
-              {"anchor": "spec", "label": "Specifications", "type": "Specification", "items": []}]
-    for spec in Specification.objects.all():
-        group = groups[0] if spec.document_type == "Technical data package" else groups[1]
-        group["items"].append({"spec": spec, "summary": spec_summary(spec)})
-    return render(request, "reviews/spec_list.html",
-                  {"groups": groups, "any": any(g["items"] for g in groups)})
+    return _upload_list(request, "spec")
+
+
+def tdp_list(request):
+    return _upload_list(request, "tdp")
+
+
+def definitions(request):
+    d = current_definitions()
+    kb = d.knowledge()
+    return render(request, "reviews/definitions.html",
+                  {"defs": d, "raw": kb.raw, "strengths": _strength_rows(kb)})
+
+
+def profile_list(request):
+    """Placeholder until the profile pages exist."""
+    return render(request, "reviews/home.html", {"overview": {}, "recent": []})
 
 
 def upload(request):
-    form = UploadForm(request.POST or None, request.FILES or None)
+    initial = {"document_type": LISTS[request.GET.get("type", "spec")]["type"]} if request.GET.get("type") in LISTS else {}
+    form = UploadForm(request.POST or None, request.FILES or None, initial=initial)
     error = None
     if request.method == "POST" and form.is_valid():
         f = form.cleaned_data["file"]

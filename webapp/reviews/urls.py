@@ -3,7 +3,11 @@ from django.urls import path
 from reviews import views
 
 urlpatterns = [
-    path("", views.spec_list, name="spec_list"),
+    path("", views.home, name="home"),
+    path("specifications/", views.spec_list, name="spec_list"),
+    path("data-packages/", views.tdp_list, name="tdp_list"),
+    path("definitions/", views.definitions, name="definitions"),
+    path("profiles/", views.profile_list, name="profile_list"),
     path("upload/", views.upload, name="upload"),
     path("specs/<int:pk>/", views.spec_detail, name="spec_detail"),
     path("specs/<int:pk>/notes/", views.spec_notes, name="spec_notes"),

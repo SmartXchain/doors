@@ -1,0 +1,24 @@
+{% extends "reviews/base.html" %}
+{% load definitions %}
+{% block title %}Definitions{% endblock %}
+{% block breadcrumbs %}<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+<li class="breadcrumb-item active" aria-current="page">Definitions</li>{% endblock %}
+{% block content %}
+<h1 class="h3">Definitions</h1>
+<p class="text-muted">The definitions and rules the translator applies to every upload, paraphrased from the
+  standards named under Sources. Read-only; they change only under quality control.
+  <br>Definitions version {{ defs.version }} · recorded {{ defs.loaded_at|date:"Y-m-d H:i" }}
+  · <span class="font-monospace" title="SHA-256">{{ defs.sha256|slice:":12" }}</span></p>
+{% definition_sections raw as sections %}
+<nav class="mb-3 small">{% for anchor, title, html in sections %}<a href="#{{ anchor }}" class="me-3">{{ title }}</a>{% endfor %}</nav>
+<div class="card shadow-sm mb-4"><div class="card-body">
+  <h2 class="h5">How to read requirement words</h2>
+  {% include "reviews/_strength_table.html" %}
+</div></div>
+{% for anchor, title, html in sections %}
+<div class="card shadow-sm mb-3" id="{{ anchor }}"><div class="card-body">
+  <h2 class="h5">{{ title }}</h2>
+  <div class="small">{{ html }}</div>
+</div></div>
+{% endfor %}
+{% endblock %}

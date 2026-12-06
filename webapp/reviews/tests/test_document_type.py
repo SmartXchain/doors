@@ -21,23 +21,13 @@ class DocumentTypeTests(TestCase):
         self.assertContains(r, "Choose the document type")
         self.assertFalse(Specification.objects.exists())
 
-    def test_landing_groups_by_type(self):
-        self.post(name="ACME TDP Rev A", document_type="Technical data package")
-        self.post(name="Customer Spec", document_type="Specification")
-        html = self.client.get("/").content.decode()
-        tdp, spec = html.index('id="tdp"'), html.index('id="spec"')
-        self.assertLess(tdp, spec)
-        self.assertLess(tdp, html.index("ACME TDP Rev A"))
-        self.assertLess(html.index("ACME TDP Rev A"), spec)
-        self.assertGreater(html.index("Customer Spec"), spec)
-
     def test_breadcrumb_shows_type(self):
         self.post(name="ACME TDP Rev A", document_type="Technical data package")
         spec = Specification.objects.get()
         r = self.client.get(f"/specs/{spec.pk}/")
-        self.assertContains(r, 'href="/#tdp">Technical data packages</a>', html=False)
+        self.assertContains(r, 'href="/data-packages/">Data packages</a>', html=False)
         r = self.client.get(f"/specs/{spec.pk}/req/C.3.4.11/")
-        self.assertContains(r, 'href="/#tdp">Technical data packages</a>', html=False)
+        self.assertContains(r, 'href="/data-packages/">Data packages</a>', html=False)
 
     def test_imported_fields(self):
         spec = import_spec("Sample", (FIXTURES / "mil_sample.csv").read_bytes(), "s.csv", "mil-std-11991c",

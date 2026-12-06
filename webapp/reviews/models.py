@@ -130,11 +130,12 @@ class Specification(models.Model):
     @property
     def type_label(self) -> str:
         """Plural label of this document's group on the landing page."""
-        return "Technical data packages" if self.document_type == "Technical data package" else "Specifications"
+        return "Data packages" if self.document_type == "Technical data package" else "Specifications"
 
     @property
-    def type_anchor(self) -> str:
-        return "tdp" if self.document_type == "Technical data package" else "spec"
+    def type_url_name(self) -> str:
+        """URL name of the list page for this upload's document type."""
+        return "tdp_list" if self.document_type == "Technical data package" else "spec_list"
 
     class Meta:
         ordering = ["-uploaded_at"]

@@ -1,0 +1,25 @@
+{% extends "reviews/base.html" %}
+{% block breadcrumbs %}<li class="breadcrumb-item active" aria-current="page">Home</li>{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Requirements review</h1>
+<div class="row g-3 mb-4 text-center">
+  <div class="col-6 col-md"><a class="text-decoration-none" href="{% url 'spec_list' %}"><div class="border rounded p-3 bg-white"><div class="fs-3 fw-semibold">{{ overview.specifications }}</div><div class="small text-muted">Specifications</div></div></a></div>
+  <div class="col-6 col-md"><a class="text-decoration-none" href="{% url 'tdp_list' %}"><div class="border rounded p-3 bg-white"><div class="fs-3 fw-semibold">{{ overview.data_packages }}</div><div class="small text-muted">Data packages</div></div></a></div>
+  <div class="col-4 col-md"><div class="border rounded p-3 bg-white"><div class="fs-3 fw-semibold text-secondary">{{ overview.draft }}</div><div class="small text-muted">Waiting for review (Draft)</div></div></div>
+  <div class="col-4 col-md"><div class="border rounded p-3 bg-white"><div class="fs-3 fw-semibold text-info">{{ overview.reviewed }}</div><div class="small text-muted">Waiting for approval (Reviewed)</div></div></div>
+  <div class="col-4 col-md"><div class="border rounded p-3 bg-white"><div class="fs-3 fw-semibold text-success">{{ overview.approved }}</div><div class="small text-muted">Approved</div></div></div>
+</div>
+<h2 class="h5">Recent uploads</h2>
+{% if recent %}
+<div class="list-group shadow-sm">
+  {% for s in recent %}
+  <a class="list-group-item list-group-item-action d-flex justify-content-between" href="{% url 'spec_detail' s.pk %}">
+    <span><b>{{ s.name }}</b> <span class="text-muted small">{{ s.type_label }} · {{ s.profile }}</span></span>
+    <span class="small text-muted">{{ s.uploaded_at|date:"Y-m-d H:i" }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-secondary">Nothing uploaded yet. <a href="{% url 'upload' %}">Upload a file</a>.</div>
+{% endif %}
+{% endblock %}
