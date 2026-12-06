@@ -36,9 +36,11 @@ class CodeForm(forms.Form):
 
 class SignoffForm(forms.Form):
     status = forms.ChoiceField(choices=[(s, s) for s in STATUSES], widget=forms.Select(attrs={"class": "form-select"}))
-    reviewed_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))
+    reviewed_by = forms.CharField(required=False, max_length=200,
+                                  widget=forms.TextInput(attrs={"class": "form-control", "list": "people-engineer"}))
     reviewed_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}))
-    approved_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))
+    approved_by = forms.CharField(required=False, max_length=200,
+                                  widget=forms.TextInput(attrs={"class": "form-control", "list": "people-quality"}))
     approved_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}))
     area = forms.ChoiceField(choices=[(a, a) for a in AREAS], widget=forms.Select(attrs={"class": "form-select"}))
     categories = forms.CharField(required=False, max_length=200, label="Applies to equipment categories",

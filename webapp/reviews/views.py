@@ -15,7 +15,7 @@ from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import (UploadError, approve_informational, available_profiles, current_definitions, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
+from reviews.services import (ENGINEER, QUALITY, UploadError, people_problem, person_name, approve_informational, available_profiles, current_definitions, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
                               spec_summary)
 
 
@@ -274,8 +274,10 @@ def export_review(request, pk):
             return str(spec.kb_version)
         if col == "profile":
             return spec.profile
-        if col in ("profile_rev", "data_version"):
-            return ""   # filled from the stored revision in Task 7
+        if col == "profile_rev":
+            return spec.profile_revision.rev if spec.profile_revision else ""
+        if col == "data_version":
+            return spec.data_version
         if col == "key_characteristic":
             return "yes" if r.key_characteristic else "no"
         if col == "flags":
@@ -454,6 +456,9 @@ def requirement_not_applicable(request, pk, req_id):
         problems.append("Not saved: Reviewed by is required to mark a requirement not applicable")
     if not why:
         problems.append("Not saved: a justification is required to mark a requirement not applicable")
+    people = people_problem(name, ENGINEER) if name else None
+    if people:
+        problems.append(f"Not saved: {people}")
     if problems:
         for p in problems:
             messages.error(request, p)
@@ -463,7 +468,7 @@ def requirement_not_applicable(request, pk, req_id):
     req.na_justification = why
     req.status = "Reviewed"
     req.type = "Informational"
-    req.reviewed_by = name
+    req.reviewed_by = person_name(name)
     req.reviewed_date = datetime.date.today()
     req.approved_by, req.approved_date = "", None
     req.save()
@@ -479,6 +484,11 @@ def approve_informational_view(request, pk):
         if not name:
             messages.error(request, "Not saved: Approved by is required")
             return redirect("approve_informational", pk=pk)
+        people = people_problem(name, QUALITY)
+        if people:
+            messages.error(request, f"Not saved: {people}")
+            return redirect("approve_informational", pk=pk)
+        name = person_name(name)
         approved, skipped = approve_informational(spec, name, request.POST.getlist("ids"))
         messages.success(request, f"Approved {len(approved)} informational items as {name}.")
         if skipped:
@@ -509,8 +519,8 @@ def requirement_signoff(request, pk, req_id):
         return redirect("requirement", pk=pk, req_id=req_id)
     today = datetime.date.today()
     req.status = d["status"]
-    req.reviewed_by = d["reviewed_by"].strip()
-    req.approved_by = d["approved_by"].strip()
+    req.reviewed_by = person_name(d["reviewed_by"]) if d["reviewed_by"].strip() else ""
+    req.approved_by = person_name(d["approved_by"]) if d["approved_by"].strip() else ""
     req.reviewed_date = d["reviewed_date"] or (today if req.reviewed_by else None)
     req.approved_date = d["approved_date"] or (today if req.approved_by else None)
     req.area = d["area"]

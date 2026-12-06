@@ -215,6 +215,8 @@ def spec_summary(spec: Specification) -> dict:
 
 
 KC_NEEDS_NOTE = "Key characteristic needs a KC note and a KC owner"
+ENGINEER = {"Engineer", "Both"}
+QUALITY = {"Quality", "Both"}
 
 
 def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_by: str,
@@ -232,6 +234,10 @@ def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_b
         problems.append("Approved by is required")
     if status == "Approved" and approved_by.strip() and same_person(approved_by, reviewed_by):
         problems.append(INDEPENDENCE)
+    for name, roles in ((reviewed_by, ENGINEER), (approved_by if status == "Approved" else "", QUALITY)):
+        problem = people_problem(name, roles)
+        if problem:
+            problems.append(problem)
     if key_characteristic and not (kc_note.strip() and kc_owner.strip()):
         problems.append(KC_NEEDS_NOTE)
     if (status == "Approved" and req.type == "Recommendation" and req.applicability != "Not applicable"

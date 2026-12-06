@@ -40,7 +40,8 @@
           <div class="src-line{% if line.rationale %} rationale{% endif %}"><span class="ln">{{ line.number }}</span>{{ line.text|highlight_strength:kb }}</div>
         {% endfor %}
       </div>
-      <p class="small text-muted mt-2 mb-0">Translated by <code>{{ req.translated_by }}</code>
+      <p class="small text-muted mt-2 mb-0">{{ spec.translation_version }}</p>
+      <p class="small text-muted mb-0">Translated by <code>{{ req.translated_by }}</code>
         · Feeds deliverable: {{ req.deliverable|default:"—" }}</p>
     </div></div>
   </div>
@@ -63,7 +64,7 @@
           <p class="small text-muted mb-1">The requirement does not apply to this product or scope. AS9100 allows this only with a recorded justification that does not affect conformity; quality then approves it.</p>
           <textarea name="justification" class="form-control form-control-sm mb-1" rows="2" placeholder="Justification (required)" aria-label="Justification" required></textarea>
           <div class="d-flex gap-1">
-            <input type="text" name="reviewed_by" class="form-control form-control-sm" style="width:12rem" placeholder="Reviewed by" aria-label="Reviewed by" required>
+            <input type="text" name="reviewed_by" class="form-control form-control-sm" style="width:12rem" placeholder="Reviewed by" aria-label="Reviewed by" list="people-engineer" required>
             <button class="btn btn-outline-secondary btn-sm">Not applicable</button>
           </div>
         </form>

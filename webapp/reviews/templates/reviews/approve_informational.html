@@ -8,6 +8,7 @@
 {% endblock %}
 {% block content %}
 <h1 class="h4">Approve informational items</h1>
+<p class="small text-muted mb-1">{{ spec.translation_version }}</p>
 <p class="text-muted">Quality approval of the <b>Informational</b> items listed below, which an engineer has already <b>Reviewed</b>.
   <b>Not applicable</b> decisions and items with flags to check are not listed: approve those one at a time on their own page.
   Items reviewed under the same name as the approver are skipped (AS9100: independent approval).
@@ -18,7 +19,7 @@
     {% csrf_token %}
     {% for r in items %}<input type="hidden" name="ids" value="{{ r.req_id }}">{% endfor %}
     <div><label class="form-label small" for="approved_by">Approved by</label>
-      <input type="text" name="approved_by" id="approved_by" class="form-control" required></div>
+      <input type="text" name="approved_by" id="approved_by" class="form-control" list="people-quality" required></div>
     <button class="btn btn-success">Approve {{ items|length }} item{{ items|length|pluralize }}</button>
     <a href="{% url 'spec_detail' spec.pk %}" class="btn btn-outline-secondary">Cancel</a>
   </div>

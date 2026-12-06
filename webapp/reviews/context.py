@@ -11,7 +11,15 @@ NAV_ITEMS = [("/", "Home"), ("/profiles/", "Profiles"), ("/specifications/", "Sp
 
 
 def nav(request):
-    return {"nav_items": NAV_ITEMS, **_current(request)}
+    return {"nav_items": NAV_ITEMS, "people": _people, **_current(request)}
+
+
+def _people():
+    """Active people for the name boxes' suggestions (evaluated only when a page uses it)."""
+    from reviews.models import Person
+    people = list(Person.objects.filter(active=True))
+    return {"engineers": [p.name for p in people if p.role in ("Engineer", "Both")],
+            "quality": [p.name for p in people if p.role in ("Quality", "Both")]}
 
 
 def _current(request):

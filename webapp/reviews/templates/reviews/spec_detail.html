@@ -36,6 +36,8 @@
   </div>
   <div class="small text-muted mb-2">Deliverables:
     {% for name, n in s.by_deliverable.items %}{{ name }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+  <div class="small mb-1"><b>Translation version:</b> {{ spec.translation_version }}
+    {% if spec.profile_revision %}· <a href="{% url 'profile_revision' spec.profile spec.profile_revision.rev %}">profile revision</a>{% endif %}</div>
   <div class="small text-muted mb-3">Knowledge base version {{ s.kb_version }} <span class="font-monospace" title="SHA-256 of standards/definitions.yaml">({{ s.kb_sha256|slice:":12" }})</span> · {{ spec.document_type }}</div>
   {% endwith %}
   <details class="mb-3"><summary class="small">How to read requirement words</summary>{% include "reviews/_strength_table.html" %}</details>
