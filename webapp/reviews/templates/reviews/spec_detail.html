@@ -9,6 +9,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h3 mb-0">{{ spec.name }} <small class="text-muted fs-6">profile {{ spec.profile }} · {{ spec.file_name }}</small></h1>
   <div>
+    <a href="{% url 'approve_informational' spec.pk %}" class="btn btn-outline-success btn-sm">Approve informational items</a>
     <a href="{% url 'export_review' spec.pk %}" class="btn btn-outline-primary btn-sm">Download review CSV</a>
     <a href="{% url 'export_tests' spec.pk %}" class="btn btn-outline-secondary btn-sm">Download tests CSV</a>
   </div>

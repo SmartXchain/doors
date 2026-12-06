@@ -15,7 +15,7 @@ from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import (UploadError, code_hash, import_spec, save_code, signoff_problems,
+from reviews.services import (UploadError, approve_informational, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
                               spec_summary)
 
 
@@ -151,7 +151,9 @@ def requirement(request, pk, req_id):
         "signoff_form": SignoffForm(initial={
             "status": req.status, "reviewed_by": req.reviewed_by, "reviewed_date": req.reviewed_date,
             "approved_by": req.approved_by, "approved_date": req.approved_date, "area": req.area,
-            "categories": req.categories, "notes": req.notes}),
+            "categories": req.categories, "notes": req.notes,
+            "key_characteristic": req.key_characteristic, "kc_note": req.kc_note, "kc_owner": req.kc_owner,
+            "deliverable": req.deliverable}),
         "evidence": req.test_evidence(),
         "code_hash": code_hash(req.code),
     }
@@ -260,18 +262,45 @@ def requirement_not_applicable(request, pk, req_id):
         messages.error(request, STALE_PAGE)
         return redirect("requirement", pk=pk, req_id=req_id)
     name = request.POST.get("reviewed_by", "").strip()
+    why = request.POST.get("justification", "").strip()
+    problems = []
     if not name:
-        messages.error(request, "Not saved: Reviewed by is required to mark a requirement not applicable")
+        problems.append("Not saved: Reviewed by is required to mark a requirement not applicable")
+    if not why:
+        problems.append("Not saved: a justification is required to mark a requirement not applicable")
+    if problems:
+        for p in problems:
+            messages.error(request, p)
         return redirect("requirement", pk=pk, req_id=req_id)
     req.code = ""
-    req.status = "Not applicable"
+    req.applicability = "Not applicable"
+    req.na_justification = why
+    req.status = "Reviewed"
     req.type = "Informational"
     req.reviewed_by = name
     req.reviewed_date = datetime.date.today()
+    req.approved_by, req.approved_date = "", None
     req.save()
-    messages.success(request, f"{req.req_id} marked not applicable by {name}; its code is now blank. "
-                              "To bring it back, open it, enter code and save.")
+    messages.success(request, f"{req.req_id} marked not applicable by {name} and is Reviewed; quality approves it "
+                              "next. Its code is now blank; to bring it back, open it, enter code and save.")
     return redirect("spec_detail", pk=pk)
+
+
+def approve_informational_view(request, pk):
+    spec = get_object_or_404(Specification, pk=pk)
+    if request.method == "POST":
+        name = request.POST.get("approved_by", "").strip()
+        if not name:
+            messages.error(request, "Not saved: Approved by is required")
+            return redirect("approve_informational", pk=pk)
+        approved, skipped = approve_informational(spec, name)
+        messages.success(request, f"Approved {len(approved)} informational items as {name}.")
+        if skipped:
+            messages.warning(request, f"Skipped {len(skipped)} item(s) you reviewed yourself (independent approval "
+                                      f"needs another person): {', '.join(skipped)}")
+        return redirect("spec_detail", pk=pk)
+    return render(request, "reviews/approve_informational.html",
+                  {"spec": spec, "items": list(eligible_informational(spec))})
 
 
 @require_POST
@@ -286,7 +315,8 @@ def requirement_signoff(request, pk, req_id):
             messages.error(request, f"{field}: {' '.join(errs)}")
         return redirect("requirement", pk=pk, req_id=req_id)
     d = form.cleaned_data
-    problems = signoff_problems(req, d["status"], d["reviewed_by"], d["approved_by"])
+    problems = signoff_problems(req, d["status"], d["reviewed_by"], d["approved_by"],
+                                d["key_characteristic"], d["kc_note"], d["kc_owner"])
     if problems:
         for p in problems:
             messages.error(request, f"Not saved: {p}")
@@ -300,6 +330,10 @@ def requirement_signoff(request, pk, req_id):
     req.area = d["area"]
     req.categories = d["categories"].strip() or "all"
     req.notes = d["notes"]
+    req.key_characteristic = d["key_characteristic"]
+    req.kc_note, req.kc_owner = d["kc_note"].strip(), d["kc_owner"].strip()
+    if d["deliverable"]:
+        req.deliverable = d["deliverable"]
     req.save()
     messages.success(request, f"Saved: {req.req_id} is {req.status}.")
     return redirect("requirement", pk=pk, req_id=req_id)

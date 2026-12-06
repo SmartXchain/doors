@@ -7,6 +7,7 @@ urlpatterns = [
     path("upload/", views.upload, name="upload"),
     path("specs/<int:pk>/", views.spec_detail, name="spec_detail"),
     path("specs/<int:pk>/notes/", views.spec_notes, name="spec_notes"),
+    path("specs/<int:pk>/approve-informational/", views.approve_informational_view, name="approve_informational"),
     path("specs/<int:pk>/unassigned/", views.unassigned, name="unassigned"),
     path("specs/<int:pk>/review.csv", views.export_review, name="export_review"),
     path("specs/<int:pk>/tests.csv", views.export_tests, name="export_tests"),

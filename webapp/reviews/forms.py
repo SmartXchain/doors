@@ -35,7 +35,7 @@ class CodeForm(forms.Form):
 
 
 class SignoffForm(forms.Form):
-    status = forms.ChoiceField(choices=[(s, s) for s in STATUSES if s != "Not applicable"], widget=forms.Select(attrs={"class": "form-select"}))
+    status = forms.ChoiceField(choices=[(s, s) for s in STATUSES], widget=forms.Select(attrs={"class": "form-select"}))
     reviewed_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))
     reviewed_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}))
     approved_by = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"class": "form-control"}))
@@ -45,3 +45,18 @@ class SignoffForm(forms.Form):
                                  widget=forms.TextInput(attrs={"class": "form-control"}))
     notes = forms.CharField(required=False, label="Reviewer notes",
                             widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}))
+    key_characteristic = forms.BooleanField(required=False, label="Key characteristic (AS9103)",
+                                            widget=forms.CheckboxInput(attrs={"class": "form-check-input"}))
+    kc_note = forms.CharField(required=False, label="KC note (what varies and why it matters)",
+                              widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}))
+    kc_owner = forms.CharField(required=False, max_length=200, label="KC owner",
+                               widget=forms.TextInput(attrs={"class": "form-control"}))
+    deliverable = forms.ChoiceField(required=False, label="Feeds deliverable (MIL-STD-31000C)",
+                                    widget=forms.Select(attrs={"class": "form-select"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from reqtool.knowledge import load_knowledge
+        self.fields["deliverable"].choices = [("", "—")] + [
+            (d["name"], f'{d["name"]} ({d["tdp"]})' if d.get("tdp") else d["name"])
+            for d in load_knowledge().raw.get("deliverables", [])]

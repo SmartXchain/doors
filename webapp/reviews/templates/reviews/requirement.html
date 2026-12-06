@@ -36,16 +36,26 @@
     <div class="card shadow-sm mb-4"><div class="card-body">
       <div class="d-flex justify-content-between align-items-start">
         <h2 class="h6 text-uppercase text-muted">Translation into code</h2>
-        {% if req.status != "Not applicable" %}
-        <form method="post" action="{% url 'requirement_not_applicable' spec.pk req.req_id %}" class="d-inline-flex gap-1"
+      </div>
+      {% if req.applicability == "Not applicable" %}
+      <div class="alert alert-secondary py-2 small">Marked <b>not applicable</b> by {{ req.reviewed_by }} on {{ req.reviewed_date|date:"Y-m-d" }}.
+        <div class="mt-1"><b>Justification:</b> {{ req.na_justification }}</div>
+        <div class="mt-1">Quality approves it in the sign-off below. To bring it back, enter code below and save.</div></div>
+      {% else %}
+      <details class="mb-2">
+        <summary class="small text-muted">Not applicable…</summary>
+        <form method="post" action="{% url 'requirement_not_applicable' spec.pk req.req_id %}" class="mt-2"
               onsubmit="return confirm('Mark this requirement not applicable? Its code will be cleared.')">
           {% csrf_token %}<input type="hidden" name="code_hash" value="{{ code_hash }}">
-          <input type="text" name="reviewed_by" class="form-control form-control-sm" style="width:9rem" placeholder="Reviewed by" aria-label="Reviewed by" required>
-          <button class="btn btn-outline-secondary btn-sm" title="Not applicable: the reviewer determined this requirement does not apply to the product or scope (AS9100 practice: record the justification in Reviewer notes). Its type becomes Informational, meaning text that states no verifiable requirement, and its code is cleared.">Not applicable</button>
+          <p class="small text-muted mb-1">The requirement does not apply to this product or scope. AS9100 allows this only with a recorded justification that does not affect conformity; quality then approves it.</p>
+          <textarea name="justification" class="form-control form-control-sm mb-1" rows="2" placeholder="Justification (required)" aria-label="Justification" required></textarea>
+          <div class="d-flex gap-1">
+            <input type="text" name="reviewed_by" class="form-control form-control-sm" style="width:12rem" placeholder="Reviewed by" aria-label="Reviewed by" required>
+            <button class="btn btn-outline-secondary btn-sm">Not applicable</button>
+          </div>
         </form>
-        {% endif %}
-      </div>
-      {% if req.status == "Not applicable" %}<div class="alert alert-secondary py-2 small">Marked <b>not applicable</b> by {{ req.reviewed_by }} on {{ req.reviewed_date|date:"Y-m-d" }}. To bring it back, enter code below and save.</div>{% endif %}
+      </details>
+      {% endif %}
       <form method="post" action="{% url 'requirement_code' spec.pk req.req_id %}">
         {% csrf_token %}
         {{ code_form.code }}
@@ -56,7 +66,6 @@
       </form>
     </div></div>
 
-    {% if req.status != "Not applicable" %}
     <div class="card shadow-sm"><div class="card-body">
       <h2 class="h6 text-uppercase text-muted">Review and sign-off</h2>
       <form method="post" action="{% url 'requirement_signoff' spec.pk req.req_id %}">
@@ -71,6 +80,13 @@
           <div class="col-md-6"><label class="form-label small" for="{{ f.approved_by.id_for_label }}">Approved by</label>{{ f.approved_by }}</div>
           <div class="col-md-6"><label class="form-label small" for="{{ f.approved_date.id_for_label }}">Approved date</label>{{ f.approved_date }}</div>
           <div class="col-12"><label class="form-label small" for="{{ f.notes.id_for_label }}">Reviewer notes</label>{{ f.notes }}</div>
+          <div class="col-12"><label class="form-label small" for="{{ f.deliverable.id_for_label }}">{{ f.deliverable.label }}</label>{{ f.deliverable }}</div>
+          <div class="col-12 border-top pt-2 mt-2">
+            <div class="form-check">{{ f.key_characteristic }}<label class="form-check-label" for="{{ f.key_characteristic.id_for_label }}">{{ f.key_characteristic.label }}</label></div>
+            {% if req.kc_suggestion %}<div class="small text-warning-emphasis">Suggested: {{ req.kc_suggestion }}</div>{% endif %}
+          </div>
+          <div class="col-md-8"><label class="form-label small" for="{{ f.kc_note.id_for_label }}">{{ f.kc_note.label }}</label>{{ f.kc_note }}</div>
+          <div class="col-md-4"><label class="form-label small" for="{{ f.kc_owner.id_for_label }}">{{ f.kc_owner.label }}</label>{{ f.kc_owner }}</div>
         </div>
         {% endwith %}
         <div class="d-flex justify-content-between align-items-center mt-2">
@@ -84,7 +100,6 @@
         </div>
       </form>
     </div></div>
-    {% endif %}
   </div>
 </div>
 

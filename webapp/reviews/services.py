@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import datetime
 import re
 import io
 
@@ -167,9 +168,14 @@ def spec_summary(spec: Specification) -> dict:
             "auto_notes": notes}
 
 
-def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_by: str) -> list[str]:
+KC_NEEDS_NOTE = "Key characteristic needs a KC note and a KC owner"
+
+
+def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_by: str,
+                     key_characteristic: bool = False, kc_note: str = "", kc_owner: str = "") -> list[str]:
     """Why a requirement may not get this status; empty list means allowed."""
     from reqtool.evaluate import is_runnable
+    from reqtool.review import INDEPENDENCE, RECOMMENDATION_NOT_ADOPTED, same_person
 
     if status not in ("Reviewed", "Approved"):
         return []
@@ -178,6 +184,13 @@ def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_b
         problems.append("Reviewed by is required")
     if status == "Approved" and not approved_by.strip():
         problems.append("Approved by is required")
+    if status == "Approved" and approved_by.strip() and same_person(approved_by, reviewed_by):
+        problems.append(INDEPENDENCE)
+    if key_characteristic and not (kc_note.strip() and kc_owner.strip()):
+        problems.append(KC_NEEDS_NOTE)
+    if (status == "Approved" and req.type == "Recommendation" and req.applicability != "Not applicable"
+            and req.code.strip().startswith("manual(")):
+        problems.append(RECOMMENDATION_NOT_ADOPTED)
     if is_runnable(req.code):
         has_pass, has_fail = req.test_evidence()
         if not has_pass:
@@ -185,6 +198,28 @@ def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_b
         if not has_fail:
             problems.append("Needs a current test expected to fail that failed")
     return problems
+
+
+def approve_informational(spec: Specification, approved_by: str) -> tuple[list[str], list[str]]:
+    """Approve every Reviewed Informational item whose reviewer is someone else.
+
+    Returns (approved ids, skipped ids: same person as the reviewer)."""
+    from reqtool.review import same_person
+
+    approved, skipped = [], []
+    today = datetime.date.today()
+    for req in eligible_informational(spec):
+        if same_person(approved_by, req.reviewed_by):
+            skipped.append(req.req_id)
+            continue
+        req.status, req.approved_by, req.approved_date = "Approved", approved_by.strip(), today
+        req.save(update_fields=["status", "approved_by", "approved_date"])
+        approved.append(req.req_id)
+    return approved, skipped
+
+
+def eligible_informational(spec: Specification):
+    return spec.requirements.filter(type="Informational", status="Reviewed").order_by("order")
 
 
 def code_hash(code: str) -> str:
@@ -212,8 +247,9 @@ def save_code(req: Requirement, code: str) -> tuple[list[str], str | None]:
     if code == req.code:
         return [], "Code unchanged."
     info = "Code saved. Earlier tests are now stale; run them again."
-    if req.status == "Not applicable":
-        info = "Code saved. The requirement was Not applicable; status set back to Draft."
+    if req.applicability == "Not applicable":
+        info = "Code saved. The requirement was Not applicable; it is Applicable again and back to Draft."
+        req.applicability = "Applicable"
         req.status = "Draft"
         if req.type == "Informational":
             req.type = "Needs manual translation"

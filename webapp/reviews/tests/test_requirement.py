@@ -126,3 +126,26 @@ class RequirementPageTests(TestCase):
                              follow=True)
         self.assertContains(r, "fail_if")
         self.assertIn(ZINC_CODE_FRAGMENT, self.reload().code)
+
+
+class QualitySignoffTests(RequirementPageTests):
+    def test_independent_approval(self):
+        self.add_tests(self.zinc)
+        r = self.signoff(status="Approved", reviewed_by="R. Lee", approved_by=" r. lee ")
+        self.assertContains(r, "Approved by must be a different person from Reviewed by (independent approval)")
+        self.assertEqual(self.reload().status, "Draft")
+
+    def test_kc_needs_note_and_owner(self):
+        self.add_tests(self.zinc)
+        r = self.signoff(status="Reviewed", reviewed_by="R", key_characteristic="on")
+        self.assertContains(r, "Key characteristic needs a KC note and a KC owner")
+        self.signoff(status="Reviewed", reviewed_by="R", key_characteristic="on",
+                     kc_note="Zinc content varies by lot", kc_owner="Materials engineering")
+        req = self.reload()
+        self.assertEqual((req.status, req.key_characteristic, req.kc_owner), ("Reviewed", True, "Materials engineering"))
+
+    def test_recommendation_with_manual_code_not_approved(self):
+        Requirement.objects.filter(pk=self.zinc.pk).update(type="Recommendation", code='manual("C.3.4.11")')
+        r = self.signoff(status="Approved", reviewed_by="R", approved_by="Q")
+        self.assertContains(r, "a Recommendation must be adopted")
+        self.assertEqual(self.reload().status, "Draft")
