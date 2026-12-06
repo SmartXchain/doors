@@ -1,0 +1,9 @@
+# Profile for the made-up ACME specification (tests only).
+name: acme
+mode: numbered
+id_regex: '^(?P<id>REQ-\d+)\.?\s+(?P<rest>.*)$'
+remove_regexes:
+  - '^ACME PROPRIETARY - Page \d+$'
+area_rules:
+  - {prefix: 'REQ-0001', area: 'Prohibited materials'}
+patterns_file: acme-patterns.yaml

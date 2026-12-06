@@ -1,0 +1,8 @@
+# ACME-specific wording, tried before the shared library.
+- id: ACME_SHALL_NOT_USE
+  kind: data
+  regex: '(?i)shall not use (?P<item>[^.]+?)(?: on [^.]+)?\.?$'
+  normalize: {item: lemma}
+  fields:
+    applies_to: '["part", "material", "plating"]'
+    fail_if: 'part.type == "{item}" or material.name == "{item}"'
