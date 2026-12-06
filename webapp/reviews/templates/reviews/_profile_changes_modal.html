@@ -1,0 +1,19 @@
+<div class="modal fade" id="changes-{{ row.profile.name }}" tabindex="-1" aria-labelledby="changes-{{ row.profile.name }}-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header">
+      <h2 class="modal-title h5" id="changes-{{ row.profile.name }}-title">Changes to {{ row.profile.name }}</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    </div>
+    <div class="modal-body">
+      {% for d in row.diffs %}
+      <div class="mb-3">
+        <div><b>Rev {{ d.label }}</b> · {{ d.created_at|date:"Y-m-d H:i" }} · {{ d.changed_by }}</div>
+        <div class="small text-muted mb-1">{{ d.reason }}</div>
+        <ul class="list-unstyled font-monospace small mb-0 diff">
+          {% for kind, text in d.lines %}<li class="diff-{{ kind }}">{% if kind == "add" %}+{% else %}−{% endif %} {{ text }}</li>{% empty %}<li class="text-muted">No setting changed.</li>{% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </div></div>
+</div>

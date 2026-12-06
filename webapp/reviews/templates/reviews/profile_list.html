@@ -1,0 +1,32 @@
+{% extends "reviews/base.html" %}
+{% block title %}Profiles{% endblock %}
+{% block breadcrumbs %}<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+<li class="breadcrumb-item active" aria-current="page">Profiles</li>{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">Profiles</h1>
+  <a href="/profiles/new/" class="btn btn-primary">New profile</a>
+</div>
+<p class="text-muted">A profile tells the translator how one customer's document is laid out. Every save is a new
+  revision (–, A, B …); uploads keep the revision they were translated with.</p>
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0">
+  <thead class="table-light"><tr><th>Name</th><th>Document kind</th><th>Mode</th><th>Revision</th>
+    <th>Last change</th><th>Uploads</th><th></th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td><a class="fw-semibold" href="{% url 'profile_detail' row.profile.name %}">{{ row.profile.name }}</a></td>
+      <td>{{ row.settings.document_kind|default:"?" }}</td>
+      <td>{{ row.settings.mode|default:"?" }}</td>
+      <td>Rev {{ row.latest.label }}</td>
+      <td class="small">{{ row.latest.created_at|date:"Y-m-d H:i" }} · {{ row.latest.changed_by }}</td>
+      <td>{{ row.uploads }}</td>
+      <td><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#changes-{{ row.profile.name }}">Changes</button></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% for row in rows %}{% include "reviews/_profile_changes_modal.html" %}{% endfor %}
+{% endblock %}

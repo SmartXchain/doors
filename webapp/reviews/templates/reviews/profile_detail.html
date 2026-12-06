@@ -1,0 +1,47 @@
+{% extends "reviews/base.html" %}
+{% block title %}{{ profile.name }} Rev {{ revision.label }}{% endblock %}
+{% block breadcrumbs %}<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+<li class="breadcrumb-item"><a href="{% url 'profile_list' %}">Profiles</a></li>
+{% if is_latest %}<li class="breadcrumb-item active" aria-current="page">{{ profile.name }}</li>
+{% else %}<li class="breadcrumb-item"><a href="{% url 'profile_detail' profile.name %}">{{ profile.name }}</a></li>
+<li class="breadcrumb-item active" aria-current="page">Rev {{ revision.label }}</li>{% endif %}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">{{ profile.name }} <span class="badge text-bg-light border align-middle">Rev {{ revision.label }}</span></h1>
+  <div>
+    {% if is_latest %}<a href="/profiles/{{ profile.name }}/edit/" class="btn btn-primary btn-sm">Edit</a>
+    <a href="/profiles/{{ profile.name }}/save-as/" class="btn btn-outline-primary btn-sm">Save as new profile</a>{% endif %}
+    <a href="{% url 'profile_export' profile.name revision.rev %}" class="btn btn-outline-secondary btn-sm">Export YAML</a>
+  </div>
+</div>
+{% if not is_latest %}<div class="alert alert-secondary py-2">This is not the current revision (read-only). Uploads made with it keep it.</div>{% endif %}
+<p class="small text-muted">Rev {{ revision.label }} · {{ revision.created_at|date:"Y-m-d H:i" }} · {{ revision.changed_by }} · {{ revision.reason }}</p>
+<div class="row g-4">
+  <div class="col-xl-8">
+  {% for section in sections %}
+  <div class="card shadow-sm mb-3"><div class="card-body">
+    <h2 class="h6 text-uppercase text-muted">{{ section.title }}</h2>
+    <dl class="row mb-0">
+    {% for f in section.fields %}
+      <dt class="col-sm-4">{{ f.label }}<div class="small fw-normal text-muted">{{ f.help }}</div></dt>
+      <dd class="col-sm-8 font-monospace small">{% for line in f.lines %}<div>{{ line }}</div>{% empty %}<span class="text-muted">—</span>{% endfor %}</dd>
+    {% endfor %}
+    </dl>
+  </div></div>
+  {% endfor %}
+  </div>
+  <div class="col-xl-4">
+    <div class="card shadow-sm"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Revisions</h2>
+      {% for item in revisions %}{% with r=item.rev %}
+      <div class="border-bottom py-2">
+        <a href="{% url 'profile_revision' profile.name r.rev %}"><b>Rev {{ r.label }}</b></a>
+        <span class="small text-muted">{{ r.created_at|date:"Y-m-d H:i" }} · {{ r.changed_by }}</span>
+        <div class="small">{{ r.reason }}</div>
+        {% if item.uploads %}<div class="small">Uploads: {% for s in item.uploads %}<a href="{% url 'spec_detail' s.pk %}">{{ s.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+      </div>
+      {% endwith %}{% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

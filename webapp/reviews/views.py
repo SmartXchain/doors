@@ -15,7 +15,7 @@ from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import (UploadError, approve_informational, current_definitions, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
+from reviews.services import (UploadError, approve_informational, available_profiles, current_definitions, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
                               spec_summary)
 
 
@@ -62,8 +62,51 @@ def definitions(request):
 
 
 def profile_list(request):
-    """Placeholder until the profile pages exist."""
-    return render(request, "reviews/home.html", {"overview": {}, "recent": []})
+    from reviews.models import Profile
+    from reviews.profiles import revision_diffs
+    available_profiles()   # seeds on first use
+    rows = []
+    for p in Profile.objects.all():
+        latest = p.latest
+        try:
+            settings = latest.settings()
+        except ValueError:
+            settings = None
+        rows.append({"profile": p, "latest": latest, "settings": settings,
+                     "uploads": Specification.objects.filter(profile_revision__profile=p).count(),
+                     "diffs": revision_diffs(p)})
+    return render(request, "reviews/profile_list.html", {"rows": rows})
+
+
+def _profile_page(request, name, rev=None):
+    from reviews.models import Profile
+    from reviews.profiles import sections_for
+    available_profiles()
+    profile = get_object_or_404(Profile, name=name)
+    latest = profile.latest
+    revision = latest if rev is None else get_object_or_404(profile.revisions, rev=rev)
+    revisions = [{"rev": r, "uploads": list(r.uploads.order_by("-uploaded_at"))}
+                 for r in profile.revisions.order_by("-created_at", "-pk")]
+    return render(request, "reviews/profile_detail.html", {
+        "profile": profile, "revision": revision, "is_latest": revision.pk == latest.pk,
+        "sections": sections_for(revision.settings()), "revisions": revisions})
+
+
+def profile_detail(request, name):
+    return _profile_page(request, name)
+
+
+def profile_revision(request, name, rev):
+    return _profile_page(request, name, rev)
+
+
+def profile_export(request, name, rev):
+    from reviews.models import ProfileRevision
+    from reviews.profiles import export_text
+    r = get_object_or_404(ProfileRevision, profile__name=name, rev=rev)
+    response = HttpResponse(export_text(r), content_type="text/yaml; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{name}-rev-{rev}.yaml"'
+    return response
 
 
 def upload(request):
