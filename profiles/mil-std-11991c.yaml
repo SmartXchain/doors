@@ -10,6 +10,11 @@ id_regex: '^(?P<id>(?:\d+|[A-F])(?:\.\d+)+)\.?\s+(?P<title>[A-Z][^.]{0,120}?)\.\
 # All-caps headings end the current requirement and are not kept: "B.1 SCOPE", "4 GENERAL REQUIREMENTS"
 heading_regex: '^(?:\d+|[A-F](?:\.\d+)?)(?:\.\d+)*\s+[A-Z][A-Z0-9 ,&/()-]+$'
 
+# Lettered sub-items that carry their own title become their own requirement
+# ("a. Fastening of soft materials. The mounting..." -> 5.2.17.8.a).
+# Untitled list items ("a. Altered labels or tags.") and (1)...(n) stay inside the parent.
+subitem_regex: '^(?P<id>[a-z])\.\s+(?P<title>[A-Z][^.]{0,80}?)\.\s+(?P<rest>\S.*)$'
+
 # Page furniture removed before segmenting (row numbers are never renumbered).
 remove_regexes:
   - '^Source: https://assist\.dla\.mil'

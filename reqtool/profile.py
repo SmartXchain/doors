@@ -23,6 +23,7 @@ class Profile(BaseModel):
     mode: Literal["numbered", "sentence"] = "numbered"
     id_regex: str = ""
     heading_regex: str = ""
+    subitem_regex: str = ""
     remove_regexes: list[str] = []
     toc_regex: str = r"\.{4,}\s*\d+\s*$"
     rationale_regex: str = r"^Rationale:"
@@ -72,6 +73,11 @@ def load_profile(path: Path) -> Profile:
         missing = {"id", "rest"} - set(compiled.groupindex)
         if missing:
             raise ValueError(f"profile key id_regex: needs named groups {sorted(missing)} (e.g. (?P<id>...))")
+    if profile.subitem_regex:
+        compiled = _check_regex("subitem_regex", profile.subitem_regex)
+        missing = {"id", "rest"} - set(compiled.groupindex)
+        if missing:
+            raise ValueError(f"profile key subitem_regex: needs named groups {sorted(missing)}")
     for key in ("heading_regex", "toc_regex", "rationale_regex"):
         if getattr(profile, key):
             _check_regex(key, getattr(profile, key))
