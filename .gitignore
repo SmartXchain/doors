@@ -7,3 +7,7 @@ __pycache__/
 .pytest_cache/
 *:Zone.Identifier
 db.sqlite3
+
+# Source documents stay out of git (SAE copies are single-user licensed)
+*.pdf
+*.PDF

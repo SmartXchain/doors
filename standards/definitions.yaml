@@ -9,7 +9,7 @@
 #   file fingerprint it was translated with (see the design), so results can be reproduced.
 # - Profiles may override `strength_words` per customer; nothing else here is overridden.
 
-version: 2
+version: 3
 date: 2026-12-06
 
 sources:
@@ -35,10 +35,12 @@ sources:
     verify: true
   - id: AS9100
     title: Quality management systems - aviation, space and defense
+    edition: AS9100D (reviewed 2026-12-06, licensed copy; definitions 3.1-3.5, clause 4.3)
     access: SAE, licensed
     used_for: [key characteristic, critical item, special requirement, not applicable with justification]
   - id: AS9103
     title: Variation management of key characteristics
+    edition: AS9103A (reviewed 2026-12-06, licensed copy; definitions 3.1-3.8)
     access: SAE, licensed
     used_for: [key characteristic identification and control]
   - id: AS9145
@@ -177,35 +179,53 @@ verification_terms:   # MIL-STD-961E 3.20 and 5.9.4
 # --- 5. Quality terms (AS9100 / AS9103) — paraphrased -------------------------------------
 terms:
   Key characteristic:
-    source: AS9100, AS9103
+    source: AS9100D 3.3, AS9103A 3.3
     meaning: >-
-      A feature whose variation significantly affects fit, form, function, performance,
-      service life or producibility, and therefore needs specific actions to control variation.
+      An attribute or feature whose variation significantly affects fit, form, function,
+      performance, service life or producibility, and therefore needs specific action to
+      control variation. A KC is a kind of critical item and must be measurable.
+    kinds:   # AS9103A 3.3 (paraphrased)
+      Product KC: A selected measurable geometric, material-property, functional or cosmetic feature of a part, subassembly or system.
+      Process KC: A measurable process characteristic whose control is needed to manage a product KC.
+      Substitute KC: Another characteristic controlled when a customer-defined KC cannot readily be measured in production.
+    identified_in: [engineering drawing, specification, purchase order or contract]   # AS9103A 1, 3.2
+    owner: The person or function that selects the KCs and records why (AS9103A 3.4); shown as "KC owner" on the page.
     cues: ["key characteristic", "KC", "critical characteristic", "critical dimension", "major characteristic"]
     numeric_cues: ["±", "+/-", "tolerance", "maximum", "minimum", "not to exceed", "not less than", "not more than"]
     rule: Suggest only; the engineer confirms. Numeric cues alone suggest only on a Mandatory sentence.
   Critical item:
-    source: AS9100
+    source: AS9100D 3.2, AS9103A 3.1
+    examples: [safety critical item, fracture critical item, mission critical item, key characteristic, maintenance task critical for safety]
     meaning: >-
       An item (function, part, software, characteristic, process) with significant effect on
       product realization and use, including safety, performance, form, fit, function,
       producibility or service life, that needs specific actions to be properly managed.
-    cues: ["critical item", "critical safety item", "CSI", "flight safety", "safety critical"]
+    cues: ["critical item", "critical safety item", "CSI", "flight safety", "safety critical", "fracture critical", "mission critical"]
   Special requirement:
-    source: AS9100
+    source: AS9100D 3.5
     meaning: >-
-      A requirement identified by the customer or the organization that has high risk of
-      not being met (for example, demanding performance or the limits of process capability).
+      A requirement, identified by the customer or the organization, with a high risk of not
+      being met, so it goes into operational risk management. Judged from complexity, past
+      experience and maturity; e.g. performance at the limit of industry or own capability.
+      Identified during requirements review (AS9100D 8.2.2, 8.2.3).
     cues: ["special requirement", "special process", "special inspection"]
   Not applicable:
-    source: AS9100 (requirements that cannot be applied are recorded with a justification)
+    source: AS9100D 4.3 (applied here to customer requirements by analogy)
+    rule: >-
+      A requirement may be declared not applicable only with a recorded justification, and
+      only if that does not affect conformity of the product.
     meaning: The requirement does not apply to this product or scope; the justification is recorded and approved.
   Informational:
     source: MIL-STD-961/962 usage
     meaning: Text that states no verifiable requirement (strength other than Mandatory or Recommended).
+  Product safety:
+    source: AS9100D 3.4
+    meaning: The product performs as intended without unacceptable risk of harm to people or damage to property.
+    cues: ["product safety", "safety of flight", "hazard", "personnel safety"]
   Counterfeit part:
-    source: AS9100
+    source: AS9100D 3.1
     meaning: An unauthorized copy, imitation, substitute or modified part knowingly misrepresented as a genuine part.
+    examples: [false marking or labeling, grade, serial number, date code, documentation, performance characteristics]
     cues: ["counterfeit", "suspect counterfeit", "authorized distributor", "original component manufacturer", "OCM"]
   Foreign object debris:
     source: AS9100 practice
