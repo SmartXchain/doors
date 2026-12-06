@@ -208,6 +208,70 @@ def docx_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
     return rows, report
 
 
+def _slide_shapes(shapes) -> list:
+    """Shapes top to bottom, then left to right, with group shapes flattened."""
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    flat = []
+    for shape in shapes:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            flat.extend(_slide_shapes(shape.shapes))
+        else:
+            flat.append(shape)
+    return sorted(flat, key=lambda s: (s.top or 0, s.left or 0))
+
+
+def pptx_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
+    """Slide by slide: text-box paragraphs and table rows; speaker notes left out."""
+    from pptx import Presentation
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    try:
+        prs = Presentation(io.BytesIO(data))
+        slides = list(prs.slides)
+    except Exception as exc:   # noqa: BLE001 — any parse failure is shown to the engineer
+        raise ConversionError(f"This file could not be read as PowerPoint: {exc}") from None
+    report = DocumentReport(kind="pptx", pages=len(slides))
+    rows: list[Row] = []
+    for n, slide in enumerate(slides, start=1):
+        for shape in _slide_shapes(slide.shapes):
+            if getattr(shape, "has_chart", False) and shape.has_chart:
+                report.figures.append(f"chart on slide {n}")
+            elif shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                report.figures.append(f"picture on slide {n}")
+            elif getattr(shape, "has_table", False) and shape.has_table:
+                filled = 0
+                for row in shape.table.rows:
+                    text, count = _row_text(row)
+                    filled += count
+                    if text:
+                        rows.append(Row(number=len(rows) + 1, text=text))
+                report.tables.append(TableNote(label=f"Table on slide {n}", where=f"slide {n}", page=n,
+                                               ok=filled > 0, reason="" if filled else EMPTY_TABLE))
+            elif shape.has_text_frame:
+                for para in shape.text_frame.paragraphs:
+                    text = _clean(para.text)
+                    if text:
+                        rows.append(Row(number=len(rows) + 1, text=text))
+    if not rows:
+        raise ConversionError(NO_TEXT)
+    return rows, report
+
+
+MAX_BYTES = 50 * 1024 * 1024
+
+
+def convert_document(data: bytes, file_name: str) -> tuple[list[Row], DocumentReport]:
+    """Rows and report for a PDF, Word or PowerPoint file, chosen by its extension."""
+    readers = {".pdf": pdf_to_rows, ".docx": docx_to_rows, ".pptx": pptx_to_rows}
+    ext = ("." + file_name.rsplit(".", 1)[-1].lower()) if "." in file_name else ""
+    if ext in (".doc", ".ppt"):
+        raise ConversionError("Old Word/PowerPoint format: save it as .docx/.pptx first")
+    if ext not in readers:
+        raise ConversionError("The file must be a .csv, .pdf, .docx or .pptx file")
+    if len(data) > MAX_BYTES:
+        raise ConversionError("The file is larger than 50 MB")
+    return readers[ext](data)
+
+
 def pdf_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
     pages = _pdf_pages(data)
     report = DocumentReport(kind="pdf", pages=len(pages))

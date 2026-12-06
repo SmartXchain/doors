@@ -95,6 +95,41 @@ def make_docx(blocks: list[tuple[str, object]]) -> bytes:
     return buf.getvalue()
 
 
+def make_pptx(slides: list[list[tuple[str, object]]]) -> bytes:
+    """Each slide: ("text", str), ("table", cells), ("picture", None), ("chart", None), placed top to bottom."""
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE
+    from pptx.util import Inches
+    prs = Presentation()
+    blank = prs.slide_layouts[6]
+    for items in slides:
+        slide = prs.slides.add_slide(blank)
+        top = 0.3
+        for kind, value in items:
+            if kind == "text":
+                box = slide.shapes.add_textbox(Inches(0.5), Inches(top), Inches(8), Inches(0.5))
+                box.text_frame.text = value
+            elif kind == "table":
+                shape = slide.shapes.add_table(len(value), len(value[0]), Inches(0.5), Inches(top),
+                                               Inches(6), Inches(0.4 * len(value)))
+                for r, row in enumerate(value):
+                    for c, text in enumerate(row):
+                        shape.table.cell(r, c).text = text
+            elif kind == "picture":
+                slide.shapes.add_picture(io.BytesIO(png_bytes()), Inches(0.5), Inches(top), Inches(1))
+            elif kind == "chart":
+                data = CategoryChartData()
+                data.categories = ["A", "B"]
+                data.add_series("S", (1, 2))
+                slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.5), Inches(top),
+                                       Inches(4), Inches(2), data)
+            top += 1.2
+    buf = io.BytesIO()
+    prs.save(buf)
+    return buf.getvalue()
+
+
 def encrypted_pdf(text: str, password: str) -> bytes:
     from pypdf import PdfReader, PdfWriter
     writer = PdfWriter()

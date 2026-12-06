@@ -1,7 +1,9 @@
+import io
+
 import pytest
 
-from reqtool.documents import ConversionError, docx_to_rows
-from tests.doc_makers import make_docx
+from reqtool.documents import ConversionError, convert_document, docx_to_rows, pptx_to_rows
+from tests.doc_makers import make_docx, make_pdf, make_pptx, text_ops
 
 NO_TEXT = "This file has no text layer (scanned?); it needs OCR first"
 
@@ -48,6 +50,78 @@ def test_docx_no_text_refused():
     with pytest.raises(ConversionError) as exc:
         docx_to_rows(make_docx([("picture", None)]))
     assert str(exc.value) == NO_TEXT
+
+
+def test_pptx_rows_and_tables():
+    data = make_pptx([[("text", "1 Scope"), ("table", [["Item", "Limit"], ["Zinc", "15%"]])],
+                      [("text", "2 Requirements\nThe unit shall weigh under 5 kg.")]])
+    rows, report = pptx_to_rows(data)
+    assert [r.text for r in rows] == ["1 Scope", "Item | Limit", "Zinc | 15%", "2 Requirements",
+                                      "The unit shall weigh under 5 kg."]
+    assert report.kind == "pptx" and report.pages == 2
+    assert [(t.label, t.where, t.page, t.ok) for t in report.tables] == [
+        ("Table on slide 1", "slide 1", 1, True)]
+
+
+def test_pptx_order_by_position():
+    from pptx import Presentation
+    from pptx.util import Inches
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    slide.shapes.add_textbox(Inches(1), Inches(3), Inches(4), Inches(1)).text_frame.text = "Lower"
+    slide.shapes.add_textbox(Inches(1), Inches(1), Inches(4), Inches(1)).text_frame.text = "Upper"
+    buf = io.BytesIO()
+    prs.save(buf)
+    rows, _ = pptx_to_rows(buf.getvalue())
+    assert [r.text for r in rows] == ["Upper", "Lower"]
+
+
+def test_pptx_figures_listed():
+    _, report = pptx_to_rows(make_pptx([[("text", "Title")], [("picture", None), ("chart", None), ("text", "x")]]))
+    assert report.figures == ["picture on slide 2", "chart on slide 2"]
+
+
+def test_pptx_empty_table_flagged():
+    _, report = pptx_to_rows(make_pptx([[("text", "T"), ("table", [["", ""], ["", ""]])]]))
+    assert [(t.ok, t.reason) for t in report.tables] == [(False, "table has no text")]
+
+
+def test_pptx_no_text_refused():
+    with pytest.raises(ConversionError) as exc:
+        pptx_to_rows(make_pptx([[("picture", None)]]))
+    assert str(exc.value) == NO_TEXT
+
+
+def test_pptx_bad_zip():
+    with pytest.raises(ConversionError) as exc:
+        pptx_to_rows(b"not a zip")
+    assert str(exc.value).startswith("This file could not be read as PowerPoint:")
+
+
+@pytest.mark.parametrize("name,kind", [("X.PDF", "pdf"), ("y.Docx", "docx"), ("z.pptx", "pptx")])
+def test_convert_document_dispatch(name, kind):
+    data = {"pdf": make_pdf([text_ops(["A line of requirement text long enough."])]),
+            "docx": make_docx([("p", "Text")]), "pptx": make_pptx([[("text", "Text")]])}[kind]
+    rows, report = convert_document(data, name)
+    assert report.kind == kind and rows
+
+
+@pytest.mark.parametrize("name,message", [
+    ("a.doc", "Old Word/PowerPoint format: save it as .docx/.pptx first"),
+    ("b.PPT", "Old Word/PowerPoint format: save it as .docx/.pptx first"),
+    ("c.txt", "The file must be a .csv, .pdf, .docx or .pptx file"),
+    ("d.csv", "The file must be a .csv, .pdf, .docx or .pptx file"),
+])
+def test_convert_document_refuses(name, message):
+    with pytest.raises(ConversionError) as exc:
+        convert_document(b"x", name)
+    assert str(exc.value) == message
+
+
+def test_convert_document_size_limit():
+    with pytest.raises(ConversionError) as exc:
+        convert_document(b"0" * (50 * 1024 * 1024 + 1), "big.pdf")
+    assert str(exc.value) == "The file is larger than 50 MB"
 
 
 def test_docx_bad_zip():
