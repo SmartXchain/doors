@@ -1,5 +1,84 @@
 {% extends "reviews/base.html" %}
+{% block title %}{{ spec.name }}{% endblock %}
 {% block breadcrumbs %}
 <li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Specifications</a></li>
 <li class="breadcrumb-item active" aria-current="page">{{ spec.name }}</li>
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">{{ spec.name }} <small class="text-muted fs-6">profile {{ spec.profile }} · {{ spec.file_name }}</small></h1>
+  <div>
+    <a href="{% url 'export_review' spec.pk %}" class="btn btn-outline-primary btn-sm">Download review CSV</a>
+    <a href="{% url 'export_tests' spec.pk %}" class="btn btn-outline-secondary btn-sm">Download tests CSV</a>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-4"><div class="card-body">
+  <h2 class="h5 card-title">Summary</h2>
+  <div class="row g-3 mb-3 text-center">
+    {% with s=summary %}
+    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold">{{ s.rows }}</div><div class="small text-muted">Rows in file</div></div></div>
+    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold">{{ s.requirements }}</div><div class="small text-muted">Requirements found</div></div></div>
+    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-success">{{ s.translated }}</div><div class="small text-muted">Translated ({{ s.pct_translated }}%)</div></div></div>
+    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-danger">{{ s.manual }}</div><div class="small text-muted">Not translated</div></div></div>
+    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold text-warning">{{ s.partial }}</div><div class="small text-muted">Partial</div></div></div>
+    <div class="col"><div class="border rounded p-2"><div class="fs-4 fw-semibold"><a href="{% url 'unassigned' spec.pk %}">{{ s.unassigned }}</a></div><div class="small text-muted">Unassigned rows</div></div></div>
+    {% endwith %}
+  </div>
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <h3 class="h6">Coverage by area</h3>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Area</th><th>Total</th><th>Data check</th><th>Evidence</th><th>Manual</th><th>Translated</th></tr></thead>
+        <tbody>{% for a in summary.by_area %}
+          <tr><td>{{ a.area }}</td><td>{{ a.total }}</td><td>{{ a.data_check }}</td><td>{{ a.evidence }}</td><td>{{ a.needs_manual }}</td><td>{{ a.pct_translated }}%</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    <div class="col-lg-6">
+      <h3 class="h6">Notes</h3>
+      <ul class="small">{% for n in summary.auto_notes %}<li>{{ n }}</li>{% empty %}<li class="text-muted">No automatic notes.</li>{% endfor %}</ul>
+      <form method="post" action="{% url 'spec_notes' spec.pk %}">
+        {% csrf_token %}
+        <label class="form-label small text-muted" for="id_notes">Engineer notes</label>
+        {{ notes_form.notes }}
+        <button type="submit" class="btn btn-sm btn-outline-primary mt-2">Save notes</button>
+      </form>
+    </div>
+  </div>
+</div></div>
+
+<form method="get" class="row g-2 mb-2 align-items-end">
+  <div class="col-md-4"><input type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search number, title, text or code" aria-label="Search"></div>
+  <div class="col-md-2"><select name="area" class="form-select" aria-label="Area"><option value="">All areas</option>{% for a in areas %}<option{% if filters.area == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="type" class="form-select" aria-label="Type"><option value="">All types</option>{% for t in types %}<option{% if filters.type == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select name="status" class="form-select" aria-label="Status"><option value="">All statuses</option>{% for s in statuses %}<option{% if filters.status == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><button class="btn btn-primary">Filter</button>{% if filtered %} <a href="{% url 'spec_detail' spec.pk %}" class="btn btn-link">Clear</a>{% endif %}</div>
+</form>
+<p class="small text-muted mb-2">Showing {{ rows|length }} of {{ summary.requirements }} requirements.</p>
+
+<div class="card shadow-sm mb-5"><div class="table-responsive">
+<table class="table table-hover table-sm mb-0 req-table">
+  <thead class="table-light"><tr>
+    <th>Requirement</th><th>Rows</th><th>Area</th><th>Type</th><th>Translated by</th><th>Status</th><th>Tests</th><th>Reviewed by</th><th>Approved by</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}{% with r=row.req %}
+    <tr data-href="{% url 'requirement' spec.pk r.req_id %}">
+      <td><a href="{% url 'requirement' spec.pk r.req_id %}" class="fw-semibold">{{ r.req_id }}</a> {{ r.title }}</td>
+      <td class="font-monospace small text-muted">{{ r.source_rows }}</td>
+      <td>{{ r.area }}</td>
+      <td>{% if r.type == "Data check" %}<span class="badge text-bg-success">{{ r.type }}</span>{% elif r.type == "Evidence" %}<span class="badge text-bg-warning">{{ r.type }}</span>{% else %}<span class="badge text-bg-danger">{{ r.type }}</span>{% endif %}</td>
+      <td class="font-monospace small text-muted">{{ r.translated_by }}</td>
+      <td>{{ r.status }}</td>
+      <td class="small">{% if row.evidence.0 %}<span class="text-success">✓ pass</span>{% else %}<span class="text-muted">– pass</span>{% endif %} {% if row.evidence.1 %}<span class="text-success">✓ fail</span>{% else %}<span class="text-muted">– fail</span>{% endif %}</td>
+      <td>{{ r.reviewed_by }}</td>
+      <td>{{ r.approved_by }}</td>
+    </tr>
+  {% endwith %}{% empty %}
+    <tr><td colspan="9" class="text-muted">No requirements match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
 {% endblock %}

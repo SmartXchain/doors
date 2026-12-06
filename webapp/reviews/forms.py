@@ -14,3 +14,8 @@ class UploadForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["profile"].choices = [(p, p) for p in available_profiles()]
+
+
+class NotesForm(forms.Form):
+    notes = forms.CharField(required=False, label="Engineer notes",
+                            widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}))

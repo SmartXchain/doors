@@ -1,2 +1,38 @@
 {% extends "reviews/base.html" %}
 {% block breadcrumbs %}<li class="breadcrumb-item active" aria-current="page">Specifications</li>{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Specifications</h1>
+  <a href="{% url 'upload' %}" class="btn btn-primary">Upload specification</a>
+</div>
+{% if specs %}
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0 req-table">
+  <thead class="table-light"><tr>
+    <th>Name</th><th>Profile</th><th>Uploaded</th><th>Rows</th><th>Requirements</th>
+    <th>Translated</th><th>Review progress</th>
+  </tr></thead>
+  <tbody>
+  {% for item in specs %}{% with spec=item.spec s=item.summary %}
+    <tr data-href="{% url 'spec_detail' spec.pk %}">
+      <td><a href="{% url 'spec_detail' spec.pk %}" class="fw-semibold">{{ spec.name }}</a><div class="small text-muted">{{ spec.file_name }}</div></td>
+      <td>{{ spec.profile }}</td>
+      <td>{{ spec.uploaded_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ s.rows }}</td>
+      <td>{{ s.requirements }}</td>
+      <td>{{ s.pct_translated }}%</td>
+      <td>
+        <span class="badge text-bg-secondary">{{ s.status_counts.Draft }} Draft</span>
+        <span class="badge text-bg-info">{{ s.status_counts.Reviewed }} Reviewed</span>
+        <span class="badge text-bg-success">{{ s.status_counts.Approved }} Approved</span>
+        <span class="badge text-bg-danger">{{ s.status_counts.Rejected }} Rejected</span>
+      </td>
+    </tr>
+  {% endwith %}{% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% else %}
+<div class="alert alert-secondary">No specifications yet. <a href="{% url 'upload' %}">Upload the first one</a>.</div>
+{% endif %}
+{% endblock %}

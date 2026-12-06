@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import io
 
 from django.conf import settings
@@ -93,3 +94,55 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str) -> Sp
                         code=rec.code, status=rec.status)
             for i, rec in enumerate(records))
     return spec
+
+
+TABLE_REF = re.compile(r"\bTABLE [A-Z]+-[IVXLC\d]+")
+AREA_ORDER = ["Parts list", "Material selection", "Prohibited materials", "Design requirements", "Other"]
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def spec_summary(spec: Specification) -> dict:
+    reqs = list(spec.requirements.all())
+    rows = spec.rows.count()
+    unassigned = spec.rows.filter(assigned=False).count()
+    translated = sum(r.type in ("Data check", "Evidence") for r in reqs)
+    manual = len(reqs) - translated
+    partial = sum("+PARTIAL" in r.translated_by for r in reqs)
+    tables = sum(bool(TABLE_REF.search(r.source_text)) for r in reqs)
+
+    by_area = []
+    for area in AREA_ORDER + sorted({r.area for r in reqs} - set(AREA_ORDER)):
+        group = [r for r in reqs if r.area == area]
+        if not group:
+            continue
+        data = sum(r.type == "Data check" for r in group)
+        evidence = sum(r.type == "Evidence" for r in group)
+        by_area.append({"area": area, "total": len(group), "data_check": data, "evidence": evidence,
+                        "needs_manual": len(group) - data - evidence,
+                        "pct_translated": round((data + evidence) / len(group) * 100, 1)})
+
+    status_counts = {s: 0 for s in ("Draft", "Reviewed", "Approved", "Rejected")}
+    for r in reqs:
+        status_counts[r.status] = status_counts.get(r.status, 0) + 1
+
+    notes = []
+    if unassigned:
+        notes.append(f"{_plural(unassigned, 'row is', 'rows are')} not assigned to any requirement "
+                     "(page headers, tables or text outside numbered sections). Check them.")
+    if tables:
+        notes.append(f"{_plural(tables, 'requirement refers', 'requirements refer')} to tables (TABLE …). "
+                     "Table values are not translated; enter them when testing or translate by hand.")
+    if partial:
+        notes.append(f"{_plural(partial, 'translation is', 'translations are')} partial: some 'shall' "
+                     "sentences in the requirement were not translated.")
+    if manual:
+        notes.append(f"{_plural(manual, 'requirement needs', 'requirements need')} manual translation "
+                     "(no pattern matched).")
+    return {"rows": rows, "requirements": len(reqs), "translated": translated, "manual": manual,
+            "partial": partial, "unassigned": unassigned, "tables": tables, "by_area": by_area,
+            "status_counts": status_counts,
+            "pct_translated": round(translated / len(reqs) * 100, 1) if reqs else 0.0,
+            "auto_notes": notes}

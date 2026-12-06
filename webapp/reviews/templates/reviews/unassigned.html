@@ -1,0 +1,15 @@
+{% extends "reviews/base.html" %}
+{% block title %}Unassigned rows — {{ spec.name }}{% endblock %}
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Specifications</a></li>
+<li class="breadcrumb-item"><a href="{% url 'spec_detail' spec.pk %}">{{ spec.name }}</a></li>
+<li class="breadcrumb-item active" aria-current="page">Unassigned rows</li>
+{% endblock %}
+{% block content %}
+<h1 class="h4">Unassigned rows <small class="text-muted">({{ rows|length }})</small></h1>
+<p class="text-muted">Rows from the file that are not part of any requirement: cover pages, headings, tables or text outside numbered sections. Check that nothing required is here.</p>
+<div class="card shadow-sm"><table class="table table-sm mb-0">
+  <thead class="table-light"><tr><th style="width:7em">Row</th><th>Text</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td class="font-monospace">{{ r.number }}</td><td>{{ r.text }}</td></tr>{% empty %}<tr><td colspan="2" class="text-muted">Every row is part of a requirement.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}
