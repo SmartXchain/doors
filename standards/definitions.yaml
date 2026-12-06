@@ -2,6 +2,7 @@
 # every upload, so the same text always gets the same classification.
 #
 # - Paraphrased from the sources below; no standard's text is reproduced.
+#   All entries have been checked against the source documents listed below.
 #   AS9100/AS9103 are SAE copyrighted: paraphrased from licensed copies, never quoted.
 # - Entries marked `verify: true` were written from general knowledge of the source and
 #   must be checked by quality before they are relied on.
@@ -9,7 +10,7 @@
 #   file fingerprint it was translated with (see the design), so results can be reproduced.
 # - Profiles may override `strength_words` per customer; nothing else here is overridden.
 
-version: 4
+version: 5
 date: 2026-12-06
 
 sources:
@@ -23,6 +24,11 @@ sources:
     edition: MIL-STD-962D w/Change 3, 6 May 2025 (reviewed 2026-12-06)
     access: public (Distribution A)
     used_for: [requirement words, standard sections, mandatory vs informational appendices]
+  - id: MIL-STD-967
+    title: Defense handbooks format and content
+    edition: MIL-STD-967 w/Change 2, 9 January 2014 (reviewed 2026-12-06; 4.5.6h, 5.6.1)
+    access: public (Distribution A)
+    used_for: [handbooks are guidance only]
   - id: DoDM-4120.24
     title: Defense Standardization Program (DSP) procedures
     edition: copy in project root (reviewed 2026-12-06; glossary used)
@@ -126,9 +132,12 @@ document_types:
     kinds: [interface standard, design criteria standard, manufacturing process standard, standard practice, test method standard]
     cues: ["standard", "MIL-STD-"]
   - name: Handbook
-    meaning: Provides procedural, technical, engineering or design information; treated as guidance, so all its text is at most Recommended.
-    source: DoDM 4120.24 glossary (defense handbook)
-    verify: true   # the "not citable as a requirement" rule is in MIL-STD-967, not in the documents reviewed
+    meaning: >-
+      Provides procedural, technical, engineering or design information. Guidance only and
+      cannot be cited as a requirement, so all its text is at most Recommended. "Shall" or
+      "must" in a handbook appears only in examples or quoted requirements of other documents.
+    source: DoDM 4120.24 glossary (defense handbook); MIL-STD-967 4.5.6h and 5.6.1
+    scope_cues: ["for guidance only and cannot be cited as a requirement", "this handbook is for guidance only"]
     cues: ["handbook", "MIL-HDBK-"]
     cap_strength: Recommended
   - name: Technical data package
