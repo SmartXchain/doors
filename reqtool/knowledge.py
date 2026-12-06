@@ -1,8 +1,7 @@
 """The translation knowledge base: fixed definitions and rules from standards/definitions.yaml.
 
 Applied deterministically: the same text and the same file version always give the same
-result. The file is paraphrased from MIL-STD-961E/962D/967, DoDM 4120.24, MIL-STD-31000C,
-AS9100D and AS9103A; see its header.
+result. The standards it is paraphrased from are listed in the file's `sources`.
 """
 from __future__ import annotations
 
