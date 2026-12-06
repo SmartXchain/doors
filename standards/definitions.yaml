@@ -1,0 +1,236 @@
+# Translation knowledge base: fixed definitions and rules the translator applies to
+# every upload, so the same text always gets the same classification.
+#
+# - Paraphrased from the sources below; no standard's text is reproduced.
+#   AS9100/AS9103/AS9145 are SAE copyrighted: check paraphrases against licensed copies.
+# - Entries marked `verify: true` were written from general knowledge of the source and
+#   must be checked by quality before they are relied on.
+# - Change control: bump `version` on every edit. Each upload records the version and
+#   file fingerprint it was translated with (see the design), so results can be reproduced.
+# - Profiles may override `strength_words` per customer; nothing else here is overridden.
+
+version: 1
+date: 2026-12-06
+
+sources:
+  - id: MIL-STD-961
+    title: Defense and program-unique specifications format and content
+    access: public (Distribution A)
+    used_for: [requirement words, specification sections, verification methods, performance vs detail]
+  - id: MIL-STD-962
+    title: Defense standards format and content
+    access: public (Distribution A)
+    used_for: [requirement words, standard sections, mandatory vs informational appendices]
+  - id: DoDM-4120.24
+    title: Defense Standardization Program (DSP) procedures
+    access: public
+    used_for: [document types, specification vs standard vs handbook]
+  - id: MIL-STD-31000C
+    title: Technical data packages
+    access: public (Distribution A)
+    used_for: [TDP types, TDP elements, deliverables]
+    verify: true
+  - id: AS9100
+    title: Quality management systems - aviation, space and defense
+    access: SAE, licensed
+    used_for: [key characteristic, critical item, special requirement, not applicable with justification]
+  - id: AS9103
+    title: Variation management of key characteristics
+    access: SAE, licensed
+    used_for: [key characteristic identification and control]
+  - id: AS9145
+    title: Advanced product quality planning and production part approval process
+    access: SAE, licensed
+    used_for: [APQP phases, design-phase outputs, PPAP elements]
+    verify: true
+
+# --- 1. Requirement strength ------------------------------------------------------------
+# Checked per sentence, whole words, case-insensitive. Phrases are checked before single
+# words; the first strength (in this order) whose phrase or word occurs wins.
+strengths:
+  - name: Mandatory
+    meaning: Binding requirement; must be met and verified.
+    phrases: ["shall not", "must not"]
+    words: [shall, must]
+    source: MIL-STD-961, MIL-STD-962 (use of "shall" for requirements)
+    note: >-
+      MIL-STD-961/962 reserve "shall" for requirements and discourage "must"; customer
+      documents still use "must" as binding, so it is treated as Mandatory.
+    translate: true
+  - name: Permissive
+    meaning: Allowed or not required; no requirement is stated.
+    phrases: ["need not", "is not required", "are not required", "not mandatory", "is optional", "at the option of"]
+    words: [may]
+    source: MIL-STD-961, MIL-STD-962 ("may" expresses a nonmandatory provision)
+    translate: false
+  - name: Recommended
+    meaning: Recommended practice; nonmandatory, but the engineer records adopt or justify.
+    phrases: ["is recommended", "are recommended"]
+    words: [should]
+    source: MIL-STD-961, MIL-STD-962 ("should" expresses a nonmandatory provision)
+    translate: false
+  - name: Declarative
+    meaning: Declaration of purpose, or an action by the Government or customer; not a requirement on the supplier.
+    phrases: []
+    words: [will]
+    source: MIL-STD-961, MIL-STD-962 ("will" expresses a declaration of purpose or future happening)
+    translate: false
+  - name: Capability
+    meaning: States what is possible; no requirement.
+    phrases: []
+    words: [can, could]
+    source: plain-language reading; no requirement meaning in MIL-STD-961/962
+    translate: false
+  - name: Descriptive
+    meaning: Definition, heading, title, note or background; no requirement word.
+    phrases: []
+    words: []
+    source: MIL-STD-961/962 (requirements are expressed with "shall")
+    translate: false
+
+# A list item takes the strength of the lead-in sentence it completes
+# ("The drawing shall include: a. ...; b. ...").
+lead_in:
+  ends_with: [":", "the following", "as follows"]
+  inherit_strength: true
+
+# --- 2. Document types (DoDM 4120.24) ----------------------------------------------------
+document_types:
+  - name: Specification
+    meaning: Describes the essential technical requirements for an item and how to verify they are met.
+    kinds:
+      Performance specification: States required results and verification criteria without saying how to achieve them.
+      Detail specification: States design requirements (materials, how to make it) as well as results.
+    cues: ["specification", "MIL-PRF-", "MIL-DTL-", "-SPEC"]
+  - name: Standard
+    meaning: Establishes uniform engineering or technical requirements for processes, procedures, practices or methods.
+    cues: ["standard", "MIL-STD-"]
+  - name: Handbook
+    meaning: Guidance only; cannot be cited as a requirement. All its text is treated as at most Recommended.
+    cues: ["handbook", "MIL-HDBK-"]
+    cap_strength: Recommended
+  - name: Technical data package
+    meaning: >-
+      The technical description of an item adequate for acquisition and production
+      (MIL-STD-31000); here, the TDP requirements uploaded for review.
+    cues: ["technical data package", "TDP"]
+
+# --- 3. Document sections (MIL-STD-961 / MIL-STD-962) -----------------------------------
+# Section number -> what the text in it is. Used to correct the strength and the type.
+sections:
+  specification:
+    "1": {name: Scope, strength_cap: Descriptive}
+    "2": {name: Applicable documents, strength_cap: Descriptive, note: "References only; requirements come from where they are cited."}
+    "3": {name: Requirements, type_hint: Data check}
+    "4": {name: Verification, type_hint: Evidence}
+    "5": {name: Packaging, type_hint: Evidence}
+    "6": {name: Notes, strength_cap: Descriptive, note: "Information for guidance only; not contractual."}
+  standard:
+    "1": {name: Scope, strength_cap: Descriptive}
+    "2": {name: Applicable documents, strength_cap: Descriptive}
+    "3": {name: Definitions, strength_cap: Descriptive}
+    "4": {name: General requirements}
+    "5": {name: Detailed requirements}
+    "6": {name: Notes, strength_cap: Descriptive}
+  appendix_status:
+    mandatory_cues: ["is a mandatory part of", "mandatory part of this"]
+    informational_cues: ["not a mandatory part", "for guidance only", "information only", "informational only"]
+
+# --- 4. Verification methods (MIL-STD-961 section 4) -------------------------------------
+verification_methods:
+  Analysis: Verification by calculation, modelling or evaluation of data.
+  Demonstration: Verification by operating the item to show a function, without instrumented measurement.
+  Examination: Verification by visual or simple physical checks of the item or its documents.
+  Test: Verification by measured operation under defined conditions.
+  # verify: some program documents use "Inspection" in place of "Examination".
+
+# --- 5. Quality terms (AS9100 / AS9103) — paraphrased -------------------------------------
+terms:
+  Key characteristic:
+    source: AS9100, AS9103
+    meaning: >-
+      A feature whose variation significantly affects fit, form, function, performance,
+      service life or producibility, and therefore needs specific actions to control variation.
+    cues: ["key characteristic", "KC", "critical characteristic", "critical dimension", "major characteristic"]
+    numeric_cues: ["±", "+/-", "tolerance", "maximum", "minimum", "not to exceed", "not less than", "not more than"]
+    rule: Suggest only; the engineer confirms. Numeric cues alone suggest only on a Mandatory sentence.
+  Critical item:
+    source: AS9100
+    meaning: >-
+      An item (function, part, software, characteristic, process) with significant effect on
+      product realization and use, including safety, performance, form, fit, function,
+      producibility or service life, that needs specific actions to be properly managed.
+    cues: ["critical item", "critical safety item", "CSI", "flight safety", "safety critical"]
+  Special requirement:
+    source: AS9100
+    meaning: >-
+      A requirement identified by the customer or the organization that has high risk of
+      not being met (for example, demanding performance or the limits of process capability).
+    cues: ["special requirement", "special process", "special inspection"]
+  Not applicable:
+    source: AS9100 (requirements that cannot be applied are recorded with a justification)
+    meaning: The requirement does not apply to this product or scope; the justification is recorded and approved.
+  Informational:
+    source: MIL-STD-961/962 usage
+    meaning: Text that states no verifiable requirement (strength other than Mandatory or Recommended).
+  Counterfeit part:
+    source: AS9100
+    meaning: An unauthorized copy, imitation, substitute or modified part knowingly misrepresented as a genuine part.
+    cues: ["counterfeit", "suspect counterfeit", "authorized distributor", "original component manufacturer", "OCM"]
+  Foreign object debris:
+    source: AS9100 practice
+    meaning: Material foreign to the product that could cause damage or malfunction.
+    cues: ["foreign object", "FOD"]
+    verify: true
+
+# --- 6. AS9145 (APQP / PPAP) — design focus ----------------------------------------------
+apqp_phases:
+  - {n: 1, name: Planning}
+  - {n: 2, name: Product design and development}
+  - {n: 3, name: Process design and development}
+  - {n: 4, name: Product and process validation}
+  - {n: 5, name: Ongoing production, use and post-delivery}
+design_outputs:   # phase 2 outputs most often driven by specification requirements
+  - {name: Design records (drawings, models), cues: ["drawing", "model", "dimension", "marking", "note"]}
+  - {name: Design risk analysis, cues: ["failure mode", "FMEA", "risk", "hazard"]}
+  - {name: Design verification plan and report, cues: ["verify", "verification", "qualification", "test", "analysis"]}
+  - {name: Key characteristics, cues: ["key characteristic", "critical", "tolerance"]}
+  - {name: Materials and special processes, cues: ["material", "finish", "plating", "coating", "heat treat", "weld", "solder"]}
+verify_apqp: true
+
+# --- 7. MIL-STD-31000C TDP elements -> deliverable tags ----------------------------------
+deliverables:
+  - name: Drawing notes
+    tdp_element: Product definition data (2D drawing)
+    cues: ["drawing", "note", "callout", "marking", "identification"]
+  - name: 3D model annotations
+    tdp_element: Product definition data (3D model, model-based definition)
+    cues: ["model", "3D", "MBD", "annotation", "PMI"]
+  - name: Parts list / associated list
+    tdp_element: Associated lists
+    cues: ["parts list", "bill of material", "BOM", "associated list", "data list", "index list"]
+  - name: Material and finish callouts
+    tdp_element: Product definition data
+    cues: ["material", "finish", "plating", "coating", "alloy", "prohibited"]
+  - name: Key characteristics list
+    tdp_element: Product definition data / quality assurance provisions
+    cues: ["key characteristic", "critical characteristic"]
+  - name: Inspection and test requirements
+    tdp_element: Quality assurance provisions
+    cues: ["inspect", "inspection", "test", "examination", "acceptance"]
+  - name: Special packaging instructions
+    tdp_element: Special packaging instructions
+    cues: ["packaging", "packing", "preservation"]
+  - name: TDP data management
+    tdp_element: TDP data management products
+    cues: ["revision", "index", "data rights", "distribution statement", "export control", "ITAR"]
+  - name: Other
+    tdp_element: ""
+    cues: []
+area_default_deliverable:
+  Parts list: Parts list / associated list
+  Material selection: Material and finish callouts
+  Prohibited materials: Material and finish callouts
+  Design requirements: Drawing notes
+  Other: Other
+verify_tdp_elements: true
