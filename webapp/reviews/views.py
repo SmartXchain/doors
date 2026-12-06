@@ -93,7 +93,7 @@ def export_review(request, pk):
     spec = get_object_or_404(Specification, pk=pk)
 
     def value(r, col):
-        v = getattr(r, col)
+        v = getattr(r, col, "")   # quality columns not stored yet are exported blank
         return v.isoformat() if hasattr(v, "isoformat") else ("" if v is None else v)
 
     return _csv_response(f"{slugify(spec.name) or 'spec'}-review.csv", REVIEW_COLUMNS,

@@ -9,6 +9,8 @@ import ast
 import re
 from typing import Optional, Protocol
 
+from reqtool.knowledge import Classification, Knowledge, classify_all, load_knowledge
+from reqtool.knowledge import sentence_strength as _sentence_strength
 from reqtool.models import Requirement, Translation
 from reqtool.nlp import get_nlp
 from reqtool.patterns import PLACEHOLDER, Pattern
@@ -53,10 +55,10 @@ def _escape(value: str) -> str:
 
 
 class PatternTranslator:
-    def __init__(self, patterns: list[Pattern], requirement_words=DEFAULT_REQUIREMENT_WORDS):
+    def __init__(self, patterns: list[Pattern], kb: Optional[Knowledge] = None, requirement_words=None):
+        # requirement_words is accepted for older callers; strength now comes from the knowledge base.
         self._patterns = [(p, p.compiled()) for p in patterns]
-        words = [w for w in requirement_words if w]
-        self._req_word = re.compile(r"\b(?:" + "|".join(map(re.escape, words)) + r")\b", re.I) if words else None
+        self._kb = kb or load_knowledge()
 
     def _normalize(self, how: str, value: str) -> str:
         value = value.strip()
@@ -95,11 +97,26 @@ class PatternTranslator:
                         for k, v in pattern.fields.items()}
         return None
 
-    def _manual(self, req: Requirement) -> Translation:
+    def _manual(self, req: Requirement, extra: dict) -> Translation:
         return Translation(req_id=req.req_id, type=MANUAL_TYPE, translated_by="manual",
-                           code=f'manual("{_escape(req.req_id)}")')
+                           code=f'manual("{_escape(req.req_id)}")', **extra)
 
-    def translate(self, req: Requirement) -> Translation:
+    def translate(self, req: Requirement, cls: Optional[Classification] = None) -> Translation:
+        if cls is None:
+            cls = classify_all([req], self._kb)[0]
+        extra = {"strength": cls.strength, "flags": cls.flags, "kc_suggestion": cls.kc_suggestion,
+                 "deliverable": cls.deliverable}
+        if cls.strength == "Recommended":
+            return Translation(req_id=req.req_id, type="Recommendation", translated_by="strength:Recommended",
+                               code=f'manual("{_escape(req.req_id)}")', **extra)
+        informational = Translation(req_id=req.req_id, type="Informational",
+                                    translated_by=f"strength:{cls.strength}", code="", **extra)
+        if cls.strength not in ("Mandatory", "Descriptive"):
+            return informational
+        descriptive = cls.strength == "Descriptive"
+        sentence_strength = {}
+        for s, st in cls.sentences:
+            sentence_strength.setdefault(" ".join(s.split()), st)
         doc = get_nlp()(req.sentence or req.text)
         sentences = [s.text.strip() for s in doc.sents if s.text.strip()]
         lemmas = {t.lemma_.lower() for t in doc}
@@ -116,9 +133,15 @@ class PatternTranslator:
             if primary:
                 break
         if primary is None:
-            return self._manual(req)
+            return informational if descriptive else self._manual(req, extra)
 
         pattern, fields, primary_index = primary
+        if descriptive:
+            # No requirement word, but a translation pattern recognises a requirement
+            # (e.g. a "Use of X." list item): translate it and ask the engineer to confirm.
+            extra = {**extra, "strength": "Mandatory",
+                     "flags": list(cls.flags) + [f"mandatory by pattern {pattern.id}: no requirement word; "
+                                                 "confirm it is a requirement"]}
         used = [pattern.id]
         covered = {primary_index}
         for mod, rx in usable:
@@ -133,19 +156,27 @@ class PatternTranslator:
                     covered.add(i)
                     break
 
-        left = [s for i, s in enumerate(sentences)
-                if i not in covered and self._req_word and self._req_word.search(s)]
+        def strength_of(s: str) -> str:
+            known = sentence_strength.get(" ".join(s.split()))
+            return known or _sentence_strength(s, self._kb)
+
+        left = [s for i, s in enumerate(sentences) if i not in covered and strength_of(s) == "Mandatory"]
+        recommended = [s for i, s in enumerate(sentences) if i not in covered and strength_of(s) == "Recommended"]
         lines = [f'{FUNCTION_FOR_KIND[pattern.kind]}("{_escape(req.req_id)}"']
         lines += [f"  {k} = {v}" for k, v in fields.items()]
         code = ",\n".join(lines)
+        notes = []
         if left:
             used.append("PARTIAL")
-            code += (f"\n  # NOTE: {len(left)} more requirement sentence(s) not translated;"
-                     " review the source text\n")
+            notes.append(f"  # NOTE: {len(left)} more requirement sentence(s) not translated;"
+                         " review the source text")
+        notes += ["  # NOTE: recommended (should) sentence not translated; adopt or justify"] * len(recommended)
+        if notes:
+            code += "\n" + "\n".join(notes) + "\n"
         code += ")"
         try:
             ast.parse(code, mode="eval")
         except SyntaxError:
-            return self._manual(req)
+            return self._manual(req, extra)
         return Translation(req_id=req.req_id, type=TYPE_FOR_KIND[pattern.kind],
-                           translated_by="+".join(used), code=code)
+                           translated_by="+".join(used), code=code, **extra)

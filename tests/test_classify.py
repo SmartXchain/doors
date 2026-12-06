@@ -103,3 +103,9 @@ def test_lead_in_does_not_override_explicit_word():
     parent = req("5.2.17.3", "Gearing shall be as follows:")
     child = req("5.2.17.3.c", "c. Nonmetallic gears. Nonmetallic gears may be used when they meet load requirements.")
     assert classify_all([parent, child], load_knowledge(), "specification")[1].strength == "Permissive"
+
+
+def test_sentence_mode_classifies_its_sentence():
+    r = Requirement(req_id="S-0001", title="t", sentence="Parts may be painted.",
+                    lines=[Row(number=1, text="Parts shall be marked. Parts may be"), Row(number=2, text="painted.")])
+    assert one(r).strength == "Permissive"

@@ -72,3 +72,14 @@ def test_check_review_against(tmp_path, capsys):
     capsys.readouterr()
     assert main(["--check-review", str(saved), "--against", str(initial)]) == 1
     assert "text changed" in capsys.readouterr().out
+
+
+def test_full_mil_file_checks(tmp_path, capsys):
+    assert main([str(ROOT / "mil-std-11991.csv"), "--profile", MIL_PROFILE, "--out", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "strength:" in out
+    review = tmp_path / "mil-std-11991c-requirements-review-initial.csv"
+    assert main(["--check-review", str(review)]) == 0
+    recs = read_review_csv(review)
+    assert {r.strength for r in recs} >= {"Mandatory", "Descriptive"}
+    assert all(r.kb_version == "7" for r in recs)

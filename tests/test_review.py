@@ -78,7 +78,45 @@ def test_rule_without_fail_if_refused():
 
 
 def test_not_applicable_allows_blank_code_and_needs_reviewer():
-    ok = ReviewRecord(req_id="A", code="", status="Not applicable", reviewed_by="R")
+    ok = ReviewRecord(req_id="A", code="", status="Reviewed", reviewed_by="R",
+                      applicability="Not applicable", na_justification="No flight hardware.")
     assert check_review([ok]) == []
-    assert any("Reviewed by" in m for m in check_review([ReviewRecord(req_id="A", code="", status="Not applicable")]))
+    no_name = ok.model_copy(update={"reviewed_by": ""})
+    assert any("Reviewed by" in m for m in check_review([no_name]))
     assert check_review([ReviewRecord(req_id="A", code="", status="Draft")])
+
+
+def _rec(**kw):
+    base = dict(req_id="A", code='manual("A")', status="Approved", reviewed_by="R. Lee", approved_by="J. Smith")
+    base.update(kw)
+    return ReviewRecord(**base)
+
+
+def test_check_review_independence():
+    msgs = check_review([_rec(approved_by=" r. lee ")])
+    assert any("Approved by must be a different person from Reviewed by (independent approval)" in m for m in msgs)
+    assert check_review([_rec()]) == []
+
+
+def test_check_review_na_justification():
+    na = _rec(code="", type="Informational", applicability="Not applicable", status="Reviewed", approved_by="")
+    assert any("Not applicable needs a justification" in m for m in check_review([na]))
+    assert check_review([na.model_copy(update={"na_justification": "Not a flight item."})]) == []
+
+
+def test_check_review_recommendation_not_approved_manual():
+    msgs = check_review([_rec(type="Recommendation")])
+    assert any("a Recommendation must be adopted" in m for m in msgs)
+
+
+def test_check_review_blank_code_informational_ok():
+    assert check_review([_rec(code="", type="Informational")]) == []
+    assert check_review([_rec(code="", type="Needs manual translation")]) != []
+
+
+def test_review_columns_appended():
+    assert REVIEW_COLUMNS[:15] == ["req_id", "title", "source_rows", "source_text", "area", "type",
+                                   "translated_by", "categories", "code", "status", "reviewed_by",
+                                   "reviewed_date", "approved_by", "approved_date", "notes"]
+    assert REVIEW_COLUMNS[15:] == ["document_type", "strength", "applicability", "na_justification",
+                                   "key_characteristic", "kc_note", "kc_owner", "deliverable", "flags", "kb_version"]

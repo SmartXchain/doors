@@ -3,11 +3,22 @@ from __future__ import annotations
 
 import ast
 
-from reqtool.models import STATUSES, Requirement, ReviewRecord, Translation, format_rows
+from reqtool.models import APPLICABILITY, STATUSES, Requirement, ReviewRecord, Translation, format_rows
 from reqtool.vocabulary import check_expression
 
 
-def to_review_records(reqs: list[Requirement], translations: list[Translation]) -> list[ReviewRecord]:
+INDEPENDENCE = "Approved by must be a different person from Reviewed by (independent approval)"
+NA_JUSTIFICATION = "Not applicable needs a justification"
+RECOMMENDATION_NOT_ADOPTED = ("a Recommendation must be adopted (rule or evidence code) or marked "
+                              "Not applicable before approval")
+
+
+def same_person(a: str, b: str) -> bool:
+    return " ".join(a.split()).lower() == " ".join(b.split()).lower()
+
+
+def to_review_records(reqs: list[Requirement], translations: list[Translation],
+                      document_type: str = "Specification", kb_version: int | str = "") -> list[ReviewRecord]:
     by_id = {t.req_id: t for t in translations}
     records = []
     for r in reqs:
@@ -19,6 +30,8 @@ def to_review_records(reqs: list[Requirement], translations: list[Translation]) 
         records.append(ReviewRecord(
             req_id=r.req_id, title=r.title, source_rows=format_rows(r.rows), source_text=source,
             area=r.area, type=t.type, translated_by=t.translated_by, code=t.code,
+            document_type=document_type, strength=t.strength, deliverable=t.deliverable,
+            flags="; ".join(t.flags), kb_version=str(kb_version),
         ))
     return records
 
@@ -48,16 +61,26 @@ def check_review(records: list[ReviewRecord], current: list[ReviewRecord] | None
     messages: list[str] = []
     now = {r.req_id: r for r in current} if current is not None else None
     for rec in records:
-        if rec.status == "Not applicable" and not rec.code.strip():
-            problems = []  # engineer judged the requirement not applicable; no code
+        not_applicable = rec.applicability == "Not applicable"
+        if not rec.code.strip() and (rec.type == "Informational" or not_applicable):
+            problems = []  # nothing to translate: informational text, or judged not applicable
         else:
             problems = _code_problems(rec.code)
         if rec.status not in STATUSES:
             problems.append(f"status {rec.status!r} is not one of {', '.join(STATUSES)}")
-        if rec.status in ("Reviewed", "Not applicable") and not rec.reviewed_by.strip():
-            problems.append("status {rec.status} but Reviewed by is empty")
+        if rec.applicability not in APPLICABILITY:
+            problems.append(f"applicability {rec.applicability!r} is not one of {', '.join(APPLICABILITY)}")
+        if not_applicable and not rec.na_justification.strip():
+            problems.append(NA_JUSTIFICATION)
+        if rec.status == "Reviewed" and not rec.reviewed_by.strip():
+            problems.append("status Reviewed but Reviewed by is empty")
         if rec.status == "Approved" and not rec.approved_by.strip():
             problems.append("status Approved but Approved by is empty")
+        if rec.status == "Approved" and rec.approved_by.strip() and same_person(rec.approved_by, rec.reviewed_by):
+            problems.append(INDEPENDENCE)
+        if (rec.status == "Approved" and rec.type == "Recommendation" and not not_applicable
+                and rec.code.strip().startswith("manual(")):
+            problems.append(RECOMMENDATION_NOT_ADOPTED)
         if now is not None:
             fresh = now.get(rec.req_id)
             if fresh is None:

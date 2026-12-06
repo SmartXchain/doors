@@ -6,17 +6,22 @@ from pathlib import Path
 
 from reqtool.models import AREAS, Requirement, Translation
 
-COLUMNS = ["area", "total", "data_check", "evidence", "needs_manual", "pct_translated"]
+COLUMNS = ["area", "total", "data_check", "evidence", "needs_manual", "recommendation", "informational",
+           "pct_translated"]
 
 
 def _row(area: str, types: list[str]) -> dict:
     total = len(types)
     data = types.count("Data check")
     evidence = types.count("Evidence")
-    manual = total - data - evidence
-    pct = round((data + evidence) / total * 100, 1) if total else 0.0
+    manual = types.count("Needs manual translation")
+    recommendation = types.count("Recommendation")
+    informational = types.count("Informational")
+    to_translate = data + evidence + manual   # mandatory requirements
+    pct = round((data + evidence) / to_translate * 100, 1) if to_translate else 0.0
     return {"area": area, "total": total, "data_check": data, "evidence": evidence,
-            "needs_manual": manual, "pct_translated": pct}
+            "needs_manual": manual, "recommendation": recommendation, "informational": informational,
+            "pct_translated": pct}
 
 
 def coverage_table(reqs: list[Requirement], translations: list[Translation]) -> list[dict]:
@@ -53,7 +58,8 @@ def write_coverage_csv(path: Path, table: list[dict], counts: dict[str, int]) ->
 def _line(row: dict) -> str:
     return (f"{row['area']}: {row['total']} requirements, {row['pct_translated']}% translated "
             f"({row['data_check']} data check, {row['evidence']} evidence, "
-            f"{row['needs_manual']} need manual translation)")
+            f"{row['needs_manual']} need manual translation, {row['recommendation']} recommendation, "
+            f"{row['informational']} informational)")
 
 
 def coverage_summary(table: list[dict], counts: dict[str, int]) -> str:

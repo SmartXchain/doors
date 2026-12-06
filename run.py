@@ -62,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     from reqtool.profile import load_profile
     from reqtool.review import to_review_records
     from reqtool.review_page import render_review_page
+    from reqtool.knowledge import classify_all, heading_map, load_knowledge
     from reqtool.translate import PatternTranslator
 
     profile = load_profile(Path(args.profile) if args.profile else GENERIC_PROFILE)
@@ -71,10 +72,11 @@ def main(argv: list[str] | None = None) -> int:
 
     seg = segment(rows, profile)
     reqs = seg.requirements
-    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS),
-                                   requirement_words=profile.requirement_words)
-    translations = [translator.translate(r) for r in reqs]
-    records = to_review_records(reqs, translations)
+    kb = profile.knowledge(load_knowledge())
+    classes = classify_all(reqs, kb, profile.document_kind, heading_map(seg.headings))
+    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS), kb=kb)
+    translations = [translator.translate(r, c) for r, c in zip(reqs, classes)]
+    records = to_review_records(reqs, translations, kb_version=kb.version)
 
     table, counts = coverage_table(reqs, translations), pattern_counts(translations)
     write_coverage_csv(out / f"{name}-coverage-report.csv", table, counts)
@@ -88,6 +90,11 @@ def main(argv: list[str] | None = None) -> int:
         w.writerows([r.number, r.text] for r in seg.unassigned)
 
     print(coverage_summary(table, counts))
+    strengths: dict[str, int] = {}
+    for t in translations:
+        strengths[t.strength] = strengths.get(t.strength, 0) + 1
+    print("  Requirement strength: " + ", ".join(f"{k} {v}" for k, v in sorted(strengths.items()))
+          + f" (knowledge base version {kb.version})")
     if profile.mode == "numbered" and seg.mode_used == "sentence":
         print("No section numbers matched the profile, so each shall/must/will sentence became a requirement.")
     print(f"{len(seg.unassigned)} rows not assigned to any requirement: check {unassigned_path.name}")

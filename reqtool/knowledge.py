@@ -211,9 +211,10 @@ def classify_all(reqs, kb: Knowledge, document_kind: str = "specification",
         parent = by_id.get(_SUBITEM_TAIL.sub("", r.req_id)) if _SUBITEM_TAIL.search(r.req_id) else None
         if parent is not None and parent is not r and _ends_with_lead_in(parent.text, lead_cues):
             inherited = sentence_strength(_sentences(parent.text)[-1], kb) if parent.text else None
-        for line in r.lines:
+        line_texts = [r.sentence] if getattr(r, "sentence", "") else [line.text for line in r.lines]
+        for line_text in line_texts:
             line_sents = []
-            for s in _sentences(line.text):
+            for s in _sentences(line_text):
                 st = sentence_strength(s, kb)
                 if imperative and st != "Mandatory" and _is_imperative(s):
                     st = "Mandatory"

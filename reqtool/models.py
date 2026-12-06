@@ -9,12 +9,17 @@ REVIEW_COLUMNS: list[str] = [
     "req_id", "title", "source_rows", "source_text", "area", "type",
     "translated_by", "categories", "code", "status", "reviewed_by",
     "reviewed_date", "approved_by", "approved_date", "notes",
+    # quality fields (appended so older files keep their column positions)
+    "document_type", "strength", "applicability", "na_justification",
+    "key_characteristic", "kc_note", "kc_owner", "deliverable", "flags", "kb_version",
 ]
+LEGACY_REVIEW_COLUMNS: list[str] = REVIEW_COLUMNS[:15]
 
 AREAS = ["Parts list", "Material selection", "Prohibited materials",
          "Design requirements", "Other"]
-TYPES = ["Data check", "Evidence", "Needs manual translation", "Informational"]
-STATUSES = ["Draft", "Reviewed", "Approved", "Rejected", "Not applicable"]
+TYPES = ["Data check", "Evidence", "Needs manual translation", "Recommendation", "Informational"]
+STATUSES = ["Draft", "Reviewed", "Approved", "Rejected"]
+APPLICABILITY = ["Applicable", "Not applicable"]
 
 
 class Row(BaseModel):
@@ -48,6 +53,10 @@ class Translation(BaseModel):
     type: str
     translated_by: str
     code: str
+    strength: str = ""
+    flags: list[str] = []
+    kc_suggestion: str = ""
+    deliverable: str = ""
 
 
 class ReviewRecord(BaseModel):
@@ -66,6 +75,16 @@ class ReviewRecord(BaseModel):
     approved_by: str = ""
     approved_date: str = ""
     notes: str = ""
+    document_type: str = "Specification"
+    strength: str = ""
+    applicability: str = "Applicable"
+    na_justification: str = ""
+    key_characteristic: str = "no"
+    kc_note: str = ""
+    kc_owner: str = ""
+    deliverable: str = ""
+    flags: str = ""          # one flag per "; "
+    kb_version: str = ""
 
 
 def format_rows(rows: list[int]) -> str:

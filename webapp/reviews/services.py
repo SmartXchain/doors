@@ -13,6 +13,7 @@ from reqtool.models import Row
 from reqtool.patterns import load_patterns
 from reqtool.profile import load_profile
 from reqtool.review import to_review_records
+from reqtool.knowledge import classify_all, heading_map, load_knowledge
 from reqtool.translate import PatternTranslator
 from reviews.models import Requirement, SourceRow, Specification
 
@@ -78,9 +79,12 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str) -> Sp
     rows = read_upload(data, file_name)
     profile = load_profile(PROFILES_DIR / f"{profile_name}.yaml")
     seg = segment(rows, profile)
-    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS),
-                                   requirement_words=profile.requirement_words)
-    records = to_review_records(seg.requirements, [translator.translate(r) for r in seg.requirements])
+    kb = profile.knowledge(load_knowledge())
+    classes = classify_all(seg.requirements, kb, profile.document_kind, heading_map(seg.headings))
+    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS), kb=kb)
+    records = to_review_records(seg.requirements,
+                                [translator.translate(r, c) for r, c in zip(seg.requirements, classes)],
+                                kb_version=kb.version)
     assigned = {n for r in seg.requirements for n in r.rows}
 
     with transaction.atomic():

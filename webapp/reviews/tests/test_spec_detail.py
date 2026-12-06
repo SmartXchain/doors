@@ -32,12 +32,14 @@ class LandingTests(TestCase):
 
 class SummaryTests(TestCase):
     def test_summary_numbers(self):
-        s = spec_summary(load())
+        spec = load()
+        s = spec_summary(spec)
         self.assertEqual(s["rows"], 53)
         self.assertEqual(s["requirements"], 10)
-        self.assertEqual(s["translated"] + s["manual"], 10)
+        others = spec.requirements.filter(type__in=["Recommendation", "Informational"]).count()
+        self.assertEqual(s["translated"] + s["manual"] + others, 10)
         self.assertEqual(s["status_counts"]["Draft"], 10)
-        self.assertTrue(any("need manual translation" in n for n in s["auto_notes"]) == (s["manual"] > 0))
+        self.assertTrue(any("manual translation" in n for n in s["auto_notes"]) == (s["manual"] > 0))
         self.assertEqual(sum(a["total"] for a in s["by_area"]), 10)
 
     def test_table_note(self):
