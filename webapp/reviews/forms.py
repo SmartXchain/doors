@@ -1,0 +1,16 @@
+from django import forms
+
+from reviews.services import available_profiles
+
+
+class UploadForm(forms.Form):
+    name = forms.CharField(max_length=200, label="Specification name",
+                           widget=forms.TextInput(attrs={"class": "form-control"}))
+    file = forms.FileField(label="CSV file (row number, text)",
+                           error_messages={"required": "Choose a CSV file to upload"},
+                           widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv"}))
+    profile = forms.ChoiceField(label="Profile", widget=forms.Select(attrs={"class": "form-select"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["profile"].choices = [(p, p) for p in available_profiles()]

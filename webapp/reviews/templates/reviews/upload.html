@@ -1,0 +1,30 @@
+{% extends "reviews/base.html" %}
+{% block title %}Upload specification{% endblock %}
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Specifications</a></li>
+<li class="breadcrumb-item active" aria-current="page">Upload</li>
+{% endblock %}
+{% block content %}
+<div class="row"><div class="col-lg-7">
+<div class="card shadow-sm">
+  <div class="card-body">
+    <h1 class="h4 card-title">Upload a specification</h1>
+    <p class="text-muted">A CSV with two columns: row number and text. A header line is allowed.</p>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for err in field.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Upload and translate</button>
+      <a href="{% url 'spec_list' %}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+  </div>
+</div>
+</div></div>
+{% endblock %}

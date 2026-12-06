@@ -1,0 +1,5 @@
+{% extends "reviews/base.html" %}
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'spec_list' %}">Specifications</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ spec.name }}</li>
+{% endblock %}

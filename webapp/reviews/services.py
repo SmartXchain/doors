@@ -1,0 +1,95 @@
+"""Glue between the web app and reqtool (all parsing and translation lives there)."""
+from __future__ import annotations
+
+import csv
+import io
+
+from django.conf import settings
+from django.db import transaction
+
+from reqtool.build_requirements import segment
+from reqtool.models import Row
+from reqtool.patterns import load_patterns
+from reqtool.profile import load_profile
+from reqtool.review import to_review_records
+from reqtool.translate import PatternTranslator
+from reviews.models import Requirement, SourceRow, Specification
+
+PROFILES_DIR = settings.REPO_ROOT / "profiles"
+SHARED_PATTERNS = settings.REPO_ROOT / "patterns" / "shared.yaml"
+
+
+class UploadError(Exception):
+    """A problem with an uploaded specification, worded for the user."""
+
+
+def available_profiles() -> list[str]:
+    names = sorted(p.stem for p in PROFILES_DIR.glob("*.yaml"))
+    if "generic" in names:
+        names.remove("generic")
+        names.insert(0, "generic")
+    return names
+
+
+def read_upload(data: bytes, file_name: str) -> list[Row]:
+    if not file_name.lower().endswith(".csv"):
+        raise UploadError("The file must be a .csv file")
+    if b"\x00" in data:
+        raise UploadError("This file is not a text CSV (it contains binary data)")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            text = data.decode("cp1252")
+        except UnicodeDecodeError:
+            raise UploadError("This file is not a text CSV (unreadable characters)") from None
+    rows: list[Row] = []
+    reader = csv.reader(io.StringIO(text))
+    try:
+        for cells in reader:
+            line = reader.line_num
+            if not cells or all(not c.strip() for c in cells):
+                continue
+            if len(cells) < 2:
+                raise UploadError(f"Line {line}: expected two columns (row number, text)")
+            number_cell, body = cells[0].strip(), cells[1].strip()
+            try:
+                number = int(number_cell)
+            except ValueError:
+                if line == 1:
+                    continue  # header
+                raise UploadError(f"Line {line}: row number {number_cell!r} is not a whole number") from None
+            if body:
+                rows.append(Row(number=number, text=body))
+    except csv.Error as exc:
+        raise UploadError(f"This file is not a text CSV ({exc})") from None
+    if not rows:
+        raise UploadError("The file has no rows with text")
+    return rows
+
+
+def import_spec(name: str, data: bytes, file_name: str, profile_name: str) -> Specification:
+    name = name.strip()
+    if Specification.objects.filter(name=name).exists():
+        raise UploadError(f"A specification named {name!r} already exists")
+    if profile_name not in available_profiles():
+        raise UploadError(f"Unknown profile {profile_name!r}")
+    rows = read_upload(data, file_name)
+    profile = load_profile(PROFILES_DIR / f"{profile_name}.yaml")
+    seg = segment(rows, profile)
+    translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS),
+                                   requirement_words=profile.requirement_words)
+    records = to_review_records(seg.requirements, [translator.translate(r) for r in seg.requirements])
+    assigned = {n for r in seg.requirements for n in r.rows}
+
+    with transaction.atomic():
+        spec = Specification.objects.create(name=name, profile=profile_name, file_name=file_name)
+        SourceRow.objects.bulk_create(
+            SourceRow(spec=spec, number=r.number, text=r.text, assigned=r.number in assigned) for r in rows)
+        Requirement.objects.bulk_create(
+            Requirement(spec=spec, order=i, req_id=rec.req_id, title=rec.title[:500],
+                        source_rows=rec.source_rows, source_text=rec.source_text, area=rec.area,
+                        type=rec.type, translated_by=rec.translated_by, categories=rec.categories,
+                        code=rec.code, status=rec.status)
+            for i, rec in enumerate(records))
+    return spec
