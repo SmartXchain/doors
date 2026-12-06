@@ -6,9 +6,10 @@ from reviews.services import available_profiles
 class UploadForm(forms.Form):
     name = forms.CharField(max_length=200, label="Requirement name",
                            widget=forms.TextInput(attrs={"class": "form-control"}))
-    file = forms.FileField(label="CSV file (row number, text)",
-                           error_messages={"required": "Choose a CSV file to upload"},
-                           widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv"}))
+    file = forms.FileField(label="File (CSV, PDF, Word or PowerPoint)",
+                           error_messages={"required": "Choose a file to upload"},
+                           widget=forms.ClearableFileInput(attrs={"class": "form-control",
+                                                                  "accept": ".csv,.pdf,.docx,.pptx"}))
     profile = forms.ChoiceField(label="Profile", widget=forms.Select(attrs={"class": "form-select"}))
     document_type = forms.ChoiceField(
         label="Document type", choices=[("", "Choose…"), ("Specification", "Specification (customer)"),

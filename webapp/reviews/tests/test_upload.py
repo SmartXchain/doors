@@ -38,12 +38,12 @@ class UploadTests(TestCase):
 
     def test_not_csv_extension(self):
         r = self.post(file=csv_file(b"1,a\n", "spec.txt"))
-        self.assertContains(r, "must be a .csv file")
+        self.assertContains(r, "The file must be a .csv, .pdf, .docx or .pptx file")
         self.assertEqual(Specification.objects.count(), 0)
 
     def test_no_file(self):
         r = self.post(file=None)
-        self.assertContains(r, "Choose a CSV file")
+        self.assertContains(r, "Choose a file to upload")
         self.assertEqual(Specification.objects.count(), 0)
 
     def test_bad_row_number(self):

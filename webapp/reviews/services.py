@@ -107,6 +107,18 @@ def read_upload(data: bytes, file_name: str) -> list[Row]:
     return rows
 
 
+def read_document(data: bytes, file_name: str) -> tuple[list[Row], str, bytes | None, dict]:
+    """Rows, kind, original bytes (None for CSV) and report (empty for CSV) of an uploaded file."""
+    from reqtool.documents import ConversionError, convert_document
+    if file_name.lower().endswith(".csv"):
+        return read_upload(data, file_name), "csv", None, {}
+    try:
+        rows, report = convert_document(data, file_name)
+    except ConversionError as exc:
+        raise UploadError(str(exc)) from None
+    return rows, report.kind, data, report.model_dump()
+
+
 def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
                 document_type: str = "Specification") -> Specification:
     name = name.strip()
@@ -114,12 +126,14 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
         raise UploadError(f"A specification named {name!r} already exists")
     if profile_name not in available_profiles():
         raise UploadError(f"Unknown profile {profile_name!r}")
-    rows = read_upload(data, file_name)
-    return _translate_into(name, rows, file_name, Profile.objects.get(name=profile_name).latest, document_type)
+    rows, kind, original, report = read_document(data, file_name)
+    return _translate_into(name, rows, file_name, Profile.objects.get(name=profile_name).latest, document_type,
+                           source_kind=kind, source_file=original, document_report=report)
 
 
 def _translate_into(name: str, rows: list[Row], file_name: str, revision: ProfileRevision, document_type: str,
-                    retranslated_from: Specification | None = None) -> Specification:
+                    retranslated_from: Specification | None = None, source_kind: str = "csv",
+                    source_file: bytes | None = None, document_report: dict | None = None) -> Specification:
     """Translate rows with a profile revision and the current definitions into a new upload."""
     profile_name = revision.profile.name
     definitions = current_definitions()
@@ -144,7 +158,9 @@ def _translate_into(name: str, rows: list[Row], file_name: str, revision: Profil
         spec = Specification.objects.create(name=name, profile=profile_name, file_name=file_name,
                                             document_type=document_type, kb_version=kb.version,
                                             kb_sha256=definitions.sha256, profile_revision=revision,
-                                            definitions=definitions, retranslated_from=retranslated_from)
+                                            definitions=definitions, retranslated_from=retranslated_from,
+                                            source_kind=source_kind, source_file=source_file,
+                                            document_report=document_report or {})
         SourceRow.objects.bulk_create(
             SourceRow(spec=spec, number=r.number, text=r.text, assigned=r.number in assigned) for r in rows)
         Requirement.objects.bulk_create(
@@ -190,7 +206,10 @@ def retranslate(spec: Specification, new_name: str) -> Specification:
     rows = [Row(number=r.number, text=r.text) for r in spec.rows.order_by("number")]
     latest = Profile.objects.get(name=spec.profile).latest
     with transaction.atomic():
-        new = _translate_into(new_name, rows, spec.file_name, latest, spec.document_type, retranslated_from=spec)
+        new = _translate_into(new_name, rows, spec.file_name, latest, spec.document_type, retranslated_from=spec,
+                              source_kind=spec.source_kind,
+                              source_file=bytes(spec.source_file) if spec.source_file is not None else None,
+                              document_report=spec.document_report)
         old = {r.req_id: r for r in spec.requirements.prefetch_related("tests")}
         for req in new.requirements.all():
             prev = old.get(req.req_id)

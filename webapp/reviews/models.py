@@ -115,6 +115,15 @@ class Specification(models.Model):
     definitions = models.ForeignKey(DefinitionsVersion, on_delete=models.PROTECT, null=True, related_name="uploads")
     retranslated_from = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True,
                                           related_name="retranslations")
+    source_kind = models.CharField(max_length=10, default="csv")     # csv, pdf, docx or pptx
+    source_file = models.BinaryField(null=True, editable=False)      # the original upload (not for CSV)
+    document_report = models.JSONField(default=dict)                 # DocumentReport: tables, blank pages, figures
+
+    @property
+    def report(self):
+        """The conversion report of a PDF, Word or PowerPoint upload; None for CSV."""
+        from reqtool.documents import DocumentReport
+        return DocumentReport(**self.document_report) if self.document_report else None
 
     @property
     def data_version(self) -> str:

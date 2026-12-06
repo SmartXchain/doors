@@ -9,7 +9,9 @@
 <div class="card shadow-sm">
   <div class="card-body">
     <h1 class="h4 card-title">Upload a specification or technical data package</h1>
-    <p class="text-muted">A CSV with two columns: row number and text. A header line is allowed.</p>
+    <p class="text-muted">The customer's PDF, Word (.docx) or PowerPoint (.pptx) file, up to 50 MB: each line of
+      text becomes a numbered row. Or a CSV with two columns, row number and text (a header line is allowed).
+      Old .doc/.ppt files and scanned PDFs (no text) cannot be read.</p>
     {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <form method="post" enctype="multipart/form-data" novalidate>
