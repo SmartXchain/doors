@@ -100,6 +100,57 @@ def profile_revision(request, name, rev):
     return _profile_page(request, name, rev)
 
 
+def _profile_form_page(request, source_name: str, mode: str):
+    """mode: "new" (from generic), "edit" (next revision) or "save-as" (new profile from this one)."""
+    from reviews.models import Person, Profile
+    from reviews.profile_forms import ProfileForm
+    from reviews.profiles import SECTIONS
+    from reviews.services import NoChanges, ProfileConflict, save_profile_revision
+    available_profiles()
+    source = get_object_or_404(Profile, name=source_name)
+    latest = source.latest
+    initial = ProfileForm.initial_from(latest.settings())
+    if mode != "edit":
+        initial["name"] = ""
+    else:
+        initial["base_rev"] = latest.rev
+    kb = current_definitions().knowledge()
+    form = ProfileForm(request.POST or None, initial=initial, with_name=mode != "edit", kb=kb)
+    if request.method == "POST" and form.is_valid():
+        name = form.cleaned_data["name"] if mode != "edit" else source.name
+        form.settings = form.settings.model_copy(update={"name": name})
+        try:
+            rev = save_profile_revision(name, form.to_yaml(), form.cleaned_data["changed_by"],
+                                        form.cleaned_data["reason"],
+                                        form.cleaned_data.get("base_rev") if mode == "edit" else None,
+                                        create=mode != "edit")
+        except (ProfileConflict, NoChanges) as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, f"Saved {name} Rev {rev.label}.")
+            return redirect("profile_detail", name=name)
+    fields = {f.name: f for f in form}
+    sections = [{"title": title, "fields": [{"bf": fields[k], "label": label, "help": help_text, "example": example}
+                                            for k, label, help_text, example in items if k in fields]}
+                for title, items in SECTIONS]
+    titles = {"new": "New profile", "edit": f"Edit {source.name}", "save-as": f"Save {source.name} as a new profile"}
+    return render(request, "reviews/profile_form.html", {
+        "form": form, "sections": sections, "mode": mode, "source": source, "latest": latest,
+        "page_title": titles[mode], "people": Person.objects.filter(active=True)})
+
+
+def profile_new(request):
+    return _profile_form_page(request, "generic", "new")
+
+
+def profile_edit(request, name):
+    return _profile_form_page(request, name, "edit")
+
+
+def profile_save_as(request, name):
+    return _profile_form_page(request, name, "save-as")
+
+
 def profile_export(request, name, rev):
     from reviews.models import ProfileRevision
     from reviews.profiles import export_text

@@ -321,3 +321,67 @@ def save_code(req: Requirement, code: str) -> tuple[list[str], str | None]:
     req.code = code
     req.save()
     return [], info
+
+
+# --- People ------------------------------------------------------------------------------
+
+NOT_IN_PEOPLE = "not in the people list — add them in Admin"
+ROLE_WORDS = {frozenset({"Engineer", "Both"}): "an Engineer", frozenset({"Quality", "Both"}): "Quality"}
+
+
+def find_person(name: str):
+    from reqtool.review import same_person
+    from reviews.models import Person
+    return next((p for p in Person.objects.filter(active=True) if same_person(p.name, name)), None)
+
+
+def people_problem(name: str, roles: set[str]) -> str | None:
+    """Why `name` may not sign in one of `roles`; None when allowed (or when the people list is empty)."""
+    from reviews.models import Person
+    if not name.strip() or not Person.objects.filter(active=True).exists():
+        return None
+    person = find_person(name)
+    if person is None:
+        return f"{name.strip()} is {NOT_IN_PEOPLE}"
+    if person.role not in roles:
+        return f"{person.name} is not {ROLE_WORDS.get(frozenset(roles), ' or '.join(sorted(roles)))}"
+    return None
+
+
+def person_name(name: str) -> str:
+    """The people list's spelling of `name` (or the trimmed name when not listed)."""
+    person = find_person(name)
+    return person.name if person else " ".join(name.split())
+
+
+# --- Profile revisions -------------------------------------------------------------------
+
+class ProfileConflict(Exception):
+    """The profile got a newer revision after the editing page was opened."""
+
+
+class NoChanges(Exception):
+    """The settings equal the latest revision's."""
+
+
+def save_profile_revision(name: str, yaml_text: str, changed_by: str, reason: str,
+                          base_rev: str | None, create: bool) -> ProfileRevision:
+    """Create a profile at Rev - (create=True) or add the next revision to it."""
+    from reqtool.profile import next_revision, profile_from_yaml
+    new = profile_from_yaml(yaml_text, PROFILES_DIR)
+    with transaction.atomic():
+        if create:
+            profile = Profile.objects.create(name=name)
+            rev = "-"
+        else:
+            profile = Profile.objects.select_for_update().get(name=name)
+            latest = profile.latest
+            if base_rev is not None and base_rev != latest.rev:
+                raise ProfileConflict(f"Rev {latest.label} was saved by {latest.changed_by} on "
+                                      f"{latest.created_at:%Y-%m-%d %H:%M} after you opened this page. "
+                                      "Nothing was saved; open the profile again and repeat your change.")
+            if new.model_dump() == latest.settings().model_dump():
+                raise NoChanges("No setting changed; nothing saved.")
+            rev = next_revision(latest.rev)
+        return ProfileRevision.objects.create(profile=profile, rev=rev, settings_yaml=yaml_text, sha256=_sha(yaml_text),
+                                              changed_by=person_name(changed_by), reason=reason)

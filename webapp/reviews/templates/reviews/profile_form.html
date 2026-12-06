@@ -1,0 +1,51 @@
+{% extends "reviews/base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block breadcrumbs %}<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+<li class="breadcrumb-item"><a href="{% url 'profile_list' %}">Profiles</a></li>
+{% if mode != "new" %}<li class="breadcrumb-item"><a href="{% url 'profile_detail' source.name %}">{{ source.name }}</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">{% if mode == "edit" %}Edit{% elif mode == "new" %}New profile{% else %}Save as new{% endif %}</li>{% endblock %}
+{% block content %}
+<h1 class="h3">{{ page_title }}</h1>
+<p class="text-muted">
+  {% if mode == "edit" %}Saving makes <b>a new revision</b>; Rev {{ latest.label }} and the uploads made with it stay as they are.
+  {% elif mode == "new" %}Starts from the <b>generic</b> profile's settings. Give it a name; it is saved as Rev –.
+  {% else %}Starts from {{ source.name }} Rev {{ latest.label }}. Give the new profile a name; it is saved as Rev –.{% endif %}
+</p>
+{% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}{{ form.base_rev }}
+  {% for section in sections %}
+  <div class="card shadow-sm mb-3"><div class="card-body">
+    <h2 class="h6 text-uppercase text-muted">{{ section.title }}</h2>
+    {% for f in section.fields %}
+    <div class="row mb-3">
+      <label class="col-md-3 col-form-label" for="{{ f.bf.id_for_label }}">{{ f.label }}</label>
+      <div class="col-md-9">
+        {{ f.bf }}
+        {% for err in f.bf.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+        <div class="form-text">{{ f.help }}{% if f.example %} Example: <code>{{ f.example }}</code>{% endif %}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div></div>
+  {% endfor %}
+  <div class="card shadow-sm mb-3"><div class="card-body">
+    <h2 class="h6 text-uppercase text-muted">Revision</h2>
+    <div class="row mb-3">
+      <label class="col-md-3 col-form-label" for="{{ form.changed_by.id_for_label }}">Changed by</label>
+      <div class="col-md-5">{{ form.changed_by }}
+        <datalist id="people">{% for p in people %}{% if p.role != "Quality" %}<option value="{{ p.name }}">{% endif %}{% endfor %}</datalist>
+        {% for err in form.changed_by.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}</div>
+    </div>
+    <div class="row mb-3">
+      <label class="col-md-3 col-form-label" for="{{ form.reason.id_for_label }}">Reason for change</label>
+      <div class="col-md-9">{{ form.reason }}
+        {% for err in form.reason.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}</div>
+    </div>
+  </div></div>
+  <div class="mb-5">
+    <button type="submit" name="action" value="save" class="btn btn-primary">Save{% if mode == "edit" %} as new revision{% endif %}</button>
+    <a href="{% if mode == 'new' %}{% url 'profile_list' %}{% else %}{% url 'profile_detail' source.name %}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% endblock %}
