@@ -27,6 +27,12 @@
   </div>
   {% include "reviews/_strength_table.html" %}
 </div></div>
+{% if req.carry_note %}
+<div class="alert alert-warning py-2 small"><b>Needs review after re-translation: {{ req.carry_note }}.</b>
+  {% if previous %}In <a href="{% url 'requirement' previous.spec.pk previous.req_id %}">{{ previous.spec.name }}</a> it was
+  {{ previous.status }}{% if previous.reviewed_by %}, reviewed by {{ previous.reviewed_by }}{% endif %}{% if previous.approved_by %}, approved by {{ previous.approved_by }}{% endif %};
+  its code was <code>{{ previous.code|truncatechars:160 }}</code>{% endif %}</div>
+{% endif %}
 {% if req.flag_list %}
 <div class="alert alert-warning py-2 small"><b>Check:</b><ul class="mb-0">{% for fl in req.flag_list %}<li>{{ fl }}</li>{% endfor %}</ul></div>
 {% endif %}

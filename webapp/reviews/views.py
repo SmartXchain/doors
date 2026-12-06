@@ -15,7 +15,7 @@ from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import (ENGINEER, QUALITY, UploadError, people_problem, person_name, approve_informational, available_profiles, current_definitions, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
+from reviews.services import (ENGINEER, QUALITY, UploadError, carry_counts, removed_requirements, people_problem, person_name, approve_informational, available_profiles, current_definitions, spec_knowledge, code_hash, eligible_informational, import_spec, save_code, signoff_problems,
                               spec_summary)
 
 
@@ -166,6 +166,27 @@ def _profile_form_page(request, source_name: str, mode: str):
         "page_title": titles[mode], "people": Person.objects.filter(active=True), "trial": trial})
 
 
+def retranslate_view(request, pk):
+    from reviews.services import default_retranslate_name, retranslate
+    from reviews.models import Profile
+    spec = get_object_or_404(Specification, pk=pk)
+    latest = get_object_or_404(Profile, name=spec.profile).latest
+    error = None
+    name = request.POST.get("name", "").strip() if request.method == "POST" else default_retranslate_name(spec)
+    if request.method == "POST":
+        try:
+            new = retranslate(spec, name)
+        except UploadError as exc:
+            error = str(exc)
+        else:
+            counts = carry_counts(new)
+            messages.success(request, f"Re-translated with {new.profile} Rev {latest.label}: {counts['carried']} "
+                                      f"requirements carried over, {counts['review']} need review.")
+            return redirect("spec_detail", pk=new.pk)
+    return render(request, "reviews/retranslate_confirm.html",
+                  {"spec": spec, "latest": latest, "name": name, "error": error})
+
+
 def profile_new(request):
     return _profile_form_page(request, "generic", "new")
 
@@ -234,7 +255,18 @@ def spec_detail(request, pk):
         "strengths": _strength_rows(spec_knowledge(spec)),
         "areas": AREAS, "types": TYPES, "statuses": STATUSES,
         "notes_form": NotesForm(initial={"notes": spec.notes}), "filtered": any(f.values()),
+        **_retranslate_context(spec),
     })
+
+
+def _retranslate_context(spec):
+    from reviews.models import Profile
+    profile = Profile.objects.filter(name=spec.profile).first()
+    latest = profile.latest if profile else None
+    newer = latest if latest and spec.profile_revision_id and latest.pk != spec.profile_revision_id else None
+    return {"newer_revision": newer, "removed": removed_requirements(spec),
+            "carry": carry_counts(spec) if spec.retranslated_from_id else None,
+            "superseded_by": list(spec.retranslations.all())}
 
 
 @require_POST
@@ -329,7 +361,11 @@ def requirement(request, pk, req_id):
     siblings = list(req.spec.requirements.values_list("req_id", flat=True))
     i = siblings.index(req.req_id)
     kb = spec_knowledge(req.spec)
+    previous = None
+    if req.carry_note and req.spec.retranslated_from_id:
+        previous = req.spec.retranslated_from.requirements.filter(req_id=req.req_id).first()
     context = {
+        "previous": previous,
         "spec": req.spec, "req": req, "source_lines": _source_lines(req.source_text),
         "prev_id": siblings[i - 1] if i > 0 else None,
         "next_id": siblings[i + 1] if i + 1 < len(siblings) else None,

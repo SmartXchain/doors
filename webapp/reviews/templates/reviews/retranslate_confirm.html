@@ -1,0 +1,28 @@
+{% extends "reviews/base.html" %}
+{% block title %}Re-translate {{ spec.name }}{% endblock %}
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+<li class="breadcrumb-item"><a href="{% url spec.type_url_name %}">{{ spec.type_label }}</a></li>
+<li class="breadcrumb-item"><a href="{% url 'spec_detail' spec.pk %}">{{ spec.name }}</a></li>
+<li class="breadcrumb-item active" aria-current="page">Re-translate</li>
+{% endblock %}
+{% block content %}
+<div class="row"><div class="col-lg-7">
+<div class="card shadow-sm"><div class="card-body">
+  <h1 class="h4">Re-translate with {{ latest.profile.name }} Rev {{ latest.label }}</h1>
+  <p>Makes a <b>new upload</b> from the same rows with Rev {{ latest.label }} ({{ latest.reason }}).
+    {{ spec.name }} ({{ spec.translation_version }}) and its sign-offs stay exactly as they are.</p>
+  <p class="small text-muted">Requirements whose text and automatic translation are unchanged carry over everything
+    (code, status, names and dates, Not applicable, key characteristic, notes, tests). The others start at Draft and
+    show what they were.</p>
+  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label class="form-label" for="name">Name of the new upload</label>
+    <input type="text" class="form-control mb-3" id="name" name="name" value="{{ name }}" required>
+    <button class="btn btn-warning">Re-translate</button>
+    <a href="{% url 'spec_detail' spec.pk %}" class="btn btn-outline-secondary">Cancel</a>
+  </form>
+</div></div>
+</div></div>
+{% endblock %}

@@ -115,17 +115,20 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
     if profile_name not in available_profiles():
         raise UploadError(f"Unknown profile {profile_name!r}")
     rows = read_upload(data, file_name)
-    revision = Profile.objects.get(name=profile_name).latest
+    return _translate_into(name, rows, file_name, Profile.objects.get(name=profile_name).latest, document_type)
+
+
+def _translate_into(name: str, rows: list[Row], file_name: str, revision: ProfileRevision, document_type: str,
+                    retranslated_from: Specification | None = None) -> Specification:
+    """Translate rows with a profile revision and the current definitions into a new upload."""
+    profile_name = revision.profile.name
     definitions = current_definitions()
     try:
         profile = revision.settings()
-    except ValueError as exc:
-        raise UploadError(f"Profile {profile_name!r}: {exc}") from None
-    seg = segment(rows, profile)
-    try:
         kb = profile.knowledge(definitions.knowledge())
     except ValueError as exc:
         raise UploadError(f"Profile {profile_name!r}: {exc}") from None
+    seg = segment(rows, profile)
     classes = classify_all(seg.requirements, kb, profile.document_kind, heading_map(seg.headings))
     translator = PatternTranslator(load_patterns(profile.patterns_path, SHARED_PATTERNS), kb=kb)
     translations = [translator.translate(r, c) for r, c in zip(seg.requirements, classes)]
@@ -137,7 +140,7 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
         spec = Specification.objects.create(name=name, profile=profile_name, file_name=file_name,
                                             document_type=document_type, kb_version=kb.version,
                                             kb_sha256=definitions.sha256, profile_revision=revision,
-                                            definitions=definitions)
+                                            definitions=definitions, retranslated_from=retranslated_from)
         SourceRow.objects.bulk_create(
             SourceRow(spec=spec, number=r.number, text=r.text, assigned=r.number in assigned) for r in rows)
         Requirement.objects.bulk_create(
@@ -149,6 +152,73 @@ def import_spec(name: str, data: bytes, file_name: str, profile_name: str,
                         auto_type=rec.type, auto_translated_by=rec.translated_by, auto_code=rec.code)
             for i, (rec, t) in enumerate(zip(records, translations)))
     return spec
+
+
+# --- Re-translate --------------------------------------------------------------------------
+
+CARRIED = ("code", "type", "translated_by", "status", "reviewed_by", "reviewed_date", "approved_by",
+           "approved_date", "applicability", "na_justification", "key_characteristic", "kc_note", "kc_owner",
+           "deliverable", "notes", "categories")
+
+
+def default_retranslate_name(spec: Specification) -> str:
+    latest = Profile.objects.get(name=spec.profile).latest
+    base = f"{spec.name} (Rev {latest.label})"
+    name, n = base, 1
+    while Specification.objects.filter(name=name).exists():
+        n += 1
+        name = f"{base} {n}"
+    return name
+
+
+def retranslate(spec: Specification, new_name: str) -> Specification:
+    """A new upload from the same rows with the profile's latest revision.
+
+    A requirement whose source text and automatic translation are unchanged carries over every
+    decision and its tests; any other is Draft with the reason in carry_note. The old upload is
+    only read."""
+    new_name = new_name.strip()
+    if not new_name:
+        raise UploadError("Give the new upload a name")
+    if Specification.objects.filter(name=new_name).exists():
+        raise UploadError(f"A specification named {new_name!r} already exists")
+    from reviews.models import TestCase as ReqTest
+    rows = [Row(number=r.number, text=r.text) for r in spec.rows.order_by("number")]
+    latest = Profile.objects.get(name=spec.profile).latest
+    with transaction.atomic():
+        new = _translate_into(new_name, rows, spec.file_name, latest, spec.document_type, retranslated_from=spec)
+        old = {r.req_id: r for r in spec.requirements.prefetch_related("tests")}
+        for req in new.requirements.all():
+            prev = old.get(req.req_id)
+            if prev is None:
+                req.carry_note = "new requirement"
+            elif prev.source_text != req.source_text:
+                req.carry_note = "text changed"
+            elif (prev.auto_type, prev.auto_translated_by, prev.auto_code) != (
+                    req.auto_type, req.auto_translated_by, req.auto_code):
+                req.carry_note = "translation changed"
+            else:
+                for field in CARRIED:
+                    setattr(req, field, getattr(prev, field))
+                ReqTest.objects.bulk_create(
+                    ReqTest(requirement=req, inputs=t.inputs, expected=t.expected, actual=t.actual, detail=t.detail,
+                            code_snapshot=t.code_snapshot, tested_by=t.tested_by) for t in prev.tests.all())
+            req.save()
+    return new
+
+
+def removed_requirements(spec: Specification) -> list[str]:
+    """Requirement numbers of the upload it was re-translated from that this one no longer has."""
+    if spec.retranslated_from is None:
+        return []
+    now = set(spec.requirements.values_list("req_id", flat=True))
+    return [rid for rid in spec.retranslated_from.requirements.order_by("order").values_list("req_id", flat=True)
+            if rid not in now]
+
+
+def carry_counts(spec: Specification) -> dict:
+    reqs = spec.requirements.all()
+    return {"carried": reqs.filter(carry_note="").count(), "review": reqs.exclude(carry_note="").count()}
 
 
 TABLE_REF = re.compile(r"\bTABLE [A-Z]+-[IVXLC\d]+")
