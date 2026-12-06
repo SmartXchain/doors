@@ -1,0 +1,29 @@
+# Worked example profile: MIL-STD-11991C (Distribution A, public release).
+# Copy this file to start a profile for another customer's specification.
+name: mil-std-11991c
+mode: numbered
+
+# A requirement starts with a section number and a title ending in a period:
+#   "4.4.1 Procurement. Documented procedures..."   "C.3.4.1 Lead-free Tin Alloy.Tin alloy..."
+id_regex: '^(?P<id>(?:\d+|[A-F])(?:\.\d+)+)\.?\s+(?P<title>[A-Z][^.]{0,120}?)\.\s*(?P<rest>.*)$'
+
+# All-caps headings end the current requirement and are not kept: "B.1 SCOPE", "4 GENERAL REQUIREMENTS"
+heading_regex: '^(?:\d+|[A-F](?:\.\d+)?)(?:\.\d+)*\s+[A-Z][A-Z0-9 ,&/()-]+$'
+
+# Page furniture removed before segmenting (row numbers are never renumbered).
+remove_regexes:
+  - '^Source: https://assist\.dla\.mil'
+  - '^Check the source to verify'
+  - '^\d{1,3}$'
+  - '^MIL-STD-11991C$'
+  - '^APPENDIX [A-F]$'
+
+# Sections 1-3 (scope, publications, definitions) are skipped.
+include_prefixes: ['4', '5', 'A', 'B', 'C', 'D', 'E', 'F']
+
+area_rules:
+  - {prefix: 'C.2', area: 'Parts list'}
+  - {prefix: 'C.3', area: 'Prohibited materials'}
+  - {prefix: '4.2', area: 'Material selection'}
+  - {prefix: '4.3', area: 'Material selection'}
+  - {prefix: 'A', area: 'Design requirements'}
