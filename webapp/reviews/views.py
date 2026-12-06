@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from reqtool.evaluate import evaluate, inputs_for, is_runnable
 from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
@@ -146,9 +147,73 @@ def requirement(request, pk, req_id):
 
 
 def _test_panel_context(req) -> dict:
-    from reqtool.evaluate import is_runnable
+    runnable = is_runnable(req.code)
+    inputs = [{"name": f"in_{i}", "key": spec.key, "kind": spec.kind}
+              for i, spec in enumerate(inputs_for(req.code))] if runnable else []
+    tests = [{"case": c, "current": c.code_snapshot == req.code} for c in req.tests.all()]
+    return {"runnable": runnable, "inputs": inputs, "tests": tests}
 
-    return {"runnable": is_runnable(req.code)}
+
+def _save_test(request, req, values: dict, expected: str, tester: str) -> None:
+    """Run the requirement's current code on the values; save the test unless it errors."""
+    result = evaluate(req.code, values)
+    if result.outcome == "error":
+        messages.error(request, f"Test not saved: {result.detail}")
+        return
+    Case.objects.create(requirement=req, inputs=values, expected=expected, actual=result.outcome,
+                        detail=result.detail, code_snapshot=req.code, tested_by=tester)
+    if result.outcome == expected:
+        messages.success(request, f"Result {result.outcome.upper()} matches expected. {result.detail}")
+    else:
+        messages.warning(request, f"Result {result.outcome.upper()} does not match expected "
+                                  f"{expected.upper()}. {result.detail}")
+
+
+@require_POST
+def test_run(request, pk, req_id):
+    req = _get_req(pk, req_id)
+    if not is_runnable(req.code):
+        messages.error(request, "This requirement has no runnable code.")
+        return redirect("requirement", pk=pk, req_id=req_id)
+    expected = request.POST.get("expected", "")
+    tester = request.POST.get("tested_by", "").strip()
+    problems = []
+    if expected not in ("pass", "fail"):
+        problems.append("Choose the expected result (Pass or Fail)")
+    if not tester:
+        problems.append("Tested by is required")
+    if problems:
+        for p in problems:
+            messages.error(request, f"Test not run: {p}")
+        return redirect("requirement", pk=pk, req_id=req_id)
+    values = {}
+    for i, spec in enumerate(inputs_for(req.code)):
+        raw = request.POST.get(f"in_{i}")
+        values[spec.key] = (raw is not None) if spec.kind == "bool" else (raw or "").strip()
+    _save_test(request, req, values, expected, tester)
+    return redirect("requirement", pk=pk, req_id=req_id)
+
+
+@require_POST
+def test_rerun(request, pk, req_id, test_id):
+    req = _get_req(pk, req_id)
+    case = get_object_or_404(Case, pk=test_id, requirement=req)
+    tester = request.POST.get("tested_by", "").strip()
+    if not tester:
+        messages.error(request, "Test not run: Tested by is required")
+    elif not is_runnable(req.code):
+        messages.error(request, "This requirement has no runnable code.")
+    else:
+        _save_test(request, req, dict(case.inputs), case.expected, tester)
+    return redirect("requirement", pk=pk, req_id=req_id)
+
+
+@require_POST
+def test_delete(request, pk, req_id, test_id):
+    req = _get_req(pk, req_id)
+    get_object_or_404(Case, pk=test_id, requirement=req).delete()
+    messages.info(request, "Test deleted.")
+    return redirect("requirement", pk=pk, req_id=req_id)
 
 
 @require_POST

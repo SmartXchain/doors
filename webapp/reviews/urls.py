@@ -12,5 +12,8 @@ urlpatterns = [
     path("specs/<int:pk>/tests.csv", views.export_tests, name="export_tests"),
     path("specs/<int:pk>/req/<path:req_id>/code/", views.requirement_code, name="requirement_code"),
     path("specs/<int:pk>/req/<path:req_id>/signoff/", views.requirement_signoff, name="requirement_signoff"),
+    path("specs/<int:pk>/req/<path:req_id>/tests/run/", views.test_run, name="test_run"),
+    path("specs/<int:pk>/req/<path:req_id>/tests/<int:test_id>/rerun/", views.test_rerun, name="test_rerun"),
+    path("specs/<int:pk>/req/<path:req_id>/tests/<int:test_id>/delete/", views.test_delete, name="test_delete"),
     path("specs/<int:pk>/req/<path:req_id>/", views.requirement, name="requirement"),
 ]

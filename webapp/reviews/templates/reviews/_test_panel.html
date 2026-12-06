@@ -1,1 +1,63 @@
-<!-- test panel: Task 6 -->
+<div class="card shadow-sm my-4"><div class="card-body">
+  <h2 class="h6 text-uppercase text-muted">Test data</h2>
+  {% if not runnable %}
+    <p class="mb-0 text-muted">No runnable code; review by reading. Only <code>rule(...)</code> translations can be tested.</p>
+  {% else %}
+  <p class="small text-muted">Enter values for the design being checked, say whether it should pass or fail this requirement, and run the code.
+    Reviewed and Approved need one test expected to <b>pass</b> that passed and one expected to <b>fail</b> that failed, both on the current code.</p>
+  <form method="post" action="{% url 'test_run' spec.pk req.req_id %}" class="row g-2 align-items-end">
+    {% csrf_token %}
+    {% for inp in inputs %}
+      {% if inp.kind == "bool" %}
+      <div class="col-md-3"><div class="form-check mt-4">
+        <input class="form-check-input" type="checkbox" name="{{ inp.name }}" id="{{ inp.name }}">
+        <label class="form-check-label font-monospace small" for="{{ inp.name }}">{{ inp.key }}</label>
+      </div></div>
+      {% else %}
+      <div class="col-md-3">
+        <label class="form-label font-monospace small" for="{{ inp.name }}">{{ inp.key }}</label>
+        <input class="form-control" type="text" name="{{ inp.name }}" id="{{ inp.name }}" placeholder="{% if inp.kind == 'number' %}number{% else %}text{% endif %}" {% if inp.kind == 'number' %}inputmode="decimal"{% endif %}>
+      </div>
+      {% endif %}
+    {% endfor %}
+    <div class="col-md-2">
+      <span class="form-label small d-block">Expected result</span>
+      <div class="btn-group" role="group" aria-label="Expected result">
+        <input type="radio" class="btn-check" name="expected" id="exp-pass" value="pass"><label class="btn btn-outline-success btn-sm" for="exp-pass">Pass</label>
+        <input type="radio" class="btn-check" name="expected" id="exp-fail" value="fail"><label class="btn btn-outline-danger btn-sm" for="exp-fail">Fail</label>
+      </div>
+    </div>
+    <div class="col-md-2"><label class="form-label small" for="tested_by">Tested by</label><input class="form-control" type="text" name="tested_by" id="tested_by"></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-primary">Run test</button></div>
+  </form>
+
+  <h3 class="h6 mt-4">Saved tests</h3>
+  {% if tests %}
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Expected</th><th>Actual</th><th>Inputs</th><th>Tested by</th><th>Run at</th><th></th></tr></thead>
+    <tbody>
+    {% for t in tests %}{% with c=t.case %}
+      <tr class="{% if not t.current %}text-muted{% endif %}">
+        <td><span class="badge {% if c.expected == 'pass' %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ c.expected|upper }}</span></td>
+        <td><span class="badge {% if c.matches %}text-bg-success{% else %}text-bg-warning{% endif %}">{{ c.actual|upper }}{% if c.matches %} ✓{% else %} ✗{% endif %}</span>
+            {% if not t.current %}<span class="badge text-bg-secondary">stale</span>{% endif %}</td>
+        <td class="font-monospace small">{% for k, v in c.inputs.items %}{{ k }} = {{ v }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+        <td>{{ c.tested_by }}</td>
+        <td class="small">{{ c.run_at|date:"Y-m-d H:i" }}</td>
+        <td class="text-end text-nowrap">
+          <form method="post" action="{% url 'test_rerun' spec.pk req.req_id c.pk %}" class="d-inline-flex gap-1">
+            {% csrf_token %}
+            <input type="text" name="tested_by" class="form-control form-control-sm" style="width:8rem" placeholder="Tested by" aria-label="Tested by for re-run">
+            <button class="btn btn-outline-primary btn-sm">Re-run</button>
+          </form>
+          <form method="post" action="{% url 'test_delete' spec.pk req.req_id c.pk %}" class="d-inline" onsubmit="return confirm('Delete this test?')">
+            {% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete</button>
+          </form>
+        </td>
+      </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="text-muted small mb-0">No tests yet.</p>{% endif %}
+  {% endif %}
+</div></div>
