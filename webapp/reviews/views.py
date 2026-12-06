@@ -115,8 +115,35 @@ def _profile_form_page(request, source_name: str, mode: str):
     else:
         initial["base_rev"] = latest.rev
     kb = current_definitions().knowledge()
-    form = ProfileForm(request.POST or None, initial=initial, with_name=mode != "edit", kb=kb)
-    if request.method == "POST" and form.is_valid():
+    action = request.POST.get("action", "save")
+    form = ProfileForm(request.POST or None, request.FILES or None, initial=initial, with_name=mode != "edit",
+                       kb=kb, action=action)
+    trial = None
+    if request.method == "POST" and action in ("suggest", "try"):
+        from reviews.services import UploadError, read_upload, suggest_settings, try_profile
+        f = request.FILES.get("sample")
+        rows = None
+        if f is None:
+            form.add_error("sample", "Choose a sample CSV file")
+        else:
+            try:
+                rows = read_upload(f.read(), f.name)
+            except UploadError as exc:
+                form.add_error("sample", str(exc))
+        if rows is not None and action == "suggest":
+            from reqtool.profile import Profile as ProfileSettings
+            data = request.POST.copy()
+            suggested = suggest_settings(rows, request.POST.get("name", ""))
+            filled = ProfileForm.initial_from(ProfileSettings(name="draft", **suggested))
+            for key in suggested:
+                if key in filled:
+                    data[key] = filled[key]
+            form = ProfileForm(data, initial=initial, with_name=mode != "edit", kb=kb, action=action)
+            messages.info(request, f"Suggested from {f.name}; check every box before saving.")
+        elif rows is not None and form.is_valid():
+            trial = try_profile(form.settings, rows)
+            trial["file"] = f.name
+    elif request.method == "POST" and form.is_valid():
         name = form.cleaned_data["name"] if mode != "edit" else source.name
         form.settings = form.settings.model_copy(update={"name": name})
         try:
@@ -136,7 +163,7 @@ def _profile_form_page(request, source_name: str, mode: str):
     titles = {"new": "New profile", "edit": f"Edit {source.name}", "save-as": f"Save {source.name} as a new profile"}
     return render(request, "reviews/profile_form.html", {
         "form": form, "sections": sections, "mode": mode, "source": source, "latest": latest,
-        "page_title": titles[mode], "people": Person.objects.filter(active=True)})
+        "page_title": titles[mode], "people": Person.objects.filter(active=True), "trial": trial})
 
 
 def profile_new(request):

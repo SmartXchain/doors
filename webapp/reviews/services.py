@@ -385,3 +385,29 @@ def save_profile_revision(name: str, yaml_text: str, changed_by: str, reason: st
             rev = next_revision(latest.rev)
         return ProfileRevision.objects.create(profile=profile, rev=rev, settings_yaml=yaml_text, sha256=_sha(yaml_text),
                                               changed_by=person_name(changed_by), reason=reason)
+
+
+# --- Trying profile settings on a sample -------------------------------------------------
+
+def suggest_settings(rows, name: str) -> dict:
+    """The settings --suggest-profile proposes for these rows (only the keys it sets)."""
+    import yaml
+    from reqtool.suggest import suggest_profile
+    out = yaml.safe_load(suggest_profile(rows, name or "draft")) or {}
+    out.pop("name", None)
+    return out
+
+
+def try_profile(profile, rows) -> dict:
+    """What a profile finds in sample rows, translated with the current definitions; nothing saved."""
+    seg = segment(rows, profile)
+    kb = profile.knowledge(current_definitions().knowledge())
+    classes = classify_all(seg.requirements, kb, profile.document_kind, heading_map(seg.headings))
+    by_strength: dict[str, int] = {}
+    for c in classes:
+        by_strength[c.strength] = by_strength.get(c.strength, 0) + 1
+    return {"requirements": len(seg.requirements),
+            "first": [(r.req_id, r.title) for r in seg.requirements[:20]],
+            "unassigned": len(seg.unassigned), "headings": len(seg.headings),
+            "by_strength": dict(sorted(by_strength.items())), "mode_used": seg.mode_used,
+            "rows": len(rows)}

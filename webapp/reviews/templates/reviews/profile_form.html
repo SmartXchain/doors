@@ -14,6 +14,31 @@
 {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}{{ form.base_rev }}
+  <div class="card shadow-sm mb-3 border-primary-subtle"><div class="card-body">
+    <h2 class="h6 text-uppercase text-muted">Sample file (optional)</h2>
+    <p class="small text-muted mb-2">Use one of the customer's CSV files (row number, text). <b>Suggest</b> fills the
+      boxes from the file (numbering style, page headers and footers); <b>Try</b> runs the settings below on it.
+      Neither saves anything.</p>
+    <div class="d-flex gap-2 align-items-start flex-wrap">
+      <div>{{ form.sample }}{% for err in form.sample.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}</div>
+      <button type="submit" name="action" value="suggest" class="btn btn-outline-primary">Suggest from sample</button>
+      <button type="submit" name="action" value="try" class="btn btn-outline-primary">Try on sample</button>
+    </div>
+    {% if trial %}
+    <div class="mt-3 border-top pt-3" id="trial">
+      <h3 class="h6">Result on {{ trial.file }} ({{ trial.rows }} rows{% if trial.mode_used != form.mode.value %}, read as {{ trial.mode_used }}{% endif %})</h3>
+      <div class="d-flex gap-4 small mb-2">
+        <div><b>{{ trial.requirements }}</b> Requirements found</div>
+        <div><b>{{ trial.unassigned }}</b> Rows not assigned</div>
+        <div><b>{{ trial.headings }}</b> Headings</div>
+        <div>{% for name, n in trial.by_strength.items %}<span class="me-2"><mark class="st-{{ name }}">{{ name }}</mark> {{ n }}</span>{% endfor %}</div>
+      </div>
+      <table class="table table-sm small mb-0"><thead><tr><th>Number</th><th>Title</th></tr></thead><tbody>
+        {% for rid, title in trial.first %}<tr><td class="font-monospace">{{ rid }}</td><td>{{ title }}</td></tr>{% empty %}<tr><td colspan="2" class="text-danger">No requirements found: check the requirement number pattern.</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% endif %}
+  </div></div>
   {% for section in sections %}
   <div class="card shadow-sm mb-3"><div class="card-body">
     <h2 class="h6 text-uppercase text-muted">{{ section.title }}</h2>

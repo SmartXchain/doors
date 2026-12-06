@@ -50,11 +50,17 @@ class ProfileForm(forms.Form):
                                                                               "list": "people"}))
     reason = forms.CharField(widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}))
     base_rev = forms.CharField(required=False, widget=forms.HiddenInput)
+    sample = forms.FileField(required=False, widget=forms.ClearableFileInput(attrs={"class": "form-control",
+                                                                                     "accept": ".csv"}))
 
-    def __init__(self, *args, with_name: bool = True, kb=None, **kwargs):
+    def __init__(self, *args, with_name: bool = True, kb=None, action: str = "save", **kwargs):
         super().__init__(*args, **kwargs)
         self.with_name = with_name
         self.kb = kb
+        self.saving = action == "save"
+        if not self.saving:   # trying or suggesting saves nothing: no name, person or reason needed
+            for key in ("changed_by", "reason"):
+                self.fields[key].required = False
         if not with_name:
             del self.fields["name"]
         current = (self.data.get("patterns_file") if self.is_bound else self.initial.get("patterns_file")) or ""
@@ -76,6 +82,8 @@ class ProfileForm(forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data.get("name", "").strip()
+        if not self.saving and not name:
+            return name
         if not NAME_RX.match(name):
             raise forms.ValidationError("Use lower-case letters, digits and dashes, e.g. acme-spec")
         if Profile.objects.filter(name=name).exists():
@@ -84,7 +92,7 @@ class ProfileForm(forms.Form):
 
     def clean_reason(self):
         reason = self.cleaned_data.get("reason", "").strip()
-        if not reason:
+        if not reason and self.saving:
             raise forms.ValidationError("Give a reason for the change")
         return reason
 
