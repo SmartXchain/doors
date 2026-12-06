@@ -1,7 +1,7 @@
 # Quality Standards in the Translator and Review Site — Design
 
 Date: 2026-12-06
-Status: Draft, awaiting approval
+Status: Approved by the user 2026-12-06 (may change after running the app)
 
 > **AS9145 is deferred** until the user has a copy. Where this document mentions
 > AS9145 phases or design outputs, read MIL-STD-31000C TDP elements instead.
@@ -231,3 +231,15 @@ the strength card.
   It cannot be Approved while its code is still `manual(...)`.
 - **Saving code on a Not applicable item** sets applicability back to Applicable
   and status to Draft. Rejected is unchanged.
+
+## Bulk approval of Informational items (decided by the user)
+
+- **Review is one at a time**: an engineer opens each Informational item and marks
+  it Reviewed (name, date), as for any requirement.
+- **Approval can be in bulk**: on the spec page, quality can approve **all
+  Informational items that are Reviewed** in one action. The action:
+  - lists the items it will approve and asks to confirm;
+  - takes one typed Approved by name, which must differ from each item's
+    Reviewed by (items where it is the same name are skipped and listed);
+  - records Approved by and today's date on every item it approves;
+  - never touches items that are not Informational or not yet Reviewed.
