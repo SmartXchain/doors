@@ -35,6 +35,8 @@ def _code_problems(code: str) -> list[str]:
     if call.func.id == "manual":
         return []
     problems = []
+    if call.func.id == "rule" and not any(kw.arg == "fail_if" for kw in call.keywords):
+        problems.append("rule(...) needs a fail_if = <condition> keyword (the condition that makes a design fail)")
     for kw in call.keywords:
         problems += [f"{kw.arg}: {e}" for e in check_expression(ast.unparse(kw.value))]
     return problems

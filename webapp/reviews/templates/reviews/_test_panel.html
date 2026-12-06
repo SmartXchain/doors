@@ -6,7 +6,7 @@
   <p class="small text-muted">Enter values for the design being checked, say whether it should pass or fail this requirement, and run the code.
     Reviewed and Approved need one test expected to <b>pass</b> that passed and one expected to <b>fail</b> that failed, both on the current code.</p>
   <form method="post" action="{% url 'test_run' spec.pk req.req_id %}" class="row g-2 align-items-end">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="code_hash" value="{{ code_hash }}">
     {% for inp in inputs %}
       {% if inp.kind == "bool" %}
       <div class="col-md-3"><div class="form-check mt-4">

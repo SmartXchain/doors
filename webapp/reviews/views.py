@@ -15,7 +15,8 @@ from reqtool.models import AREAS, REVIEW_COLUMNS, STATUSES, TYPES
 from reviews.forms import CodeForm, NotesForm, SignoffForm, UploadForm
 from reviews.models import Requirement, Specification
 from reviews.models import TestCase as Case
-from reviews.services import UploadError, import_spec, save_code, signoff_problems, spec_summary
+from reviews.services import (UploadError, code_hash, import_spec, save_code, signoff_problems,
+                              spec_summary)
 
 
 def spec_list(request):
@@ -122,6 +123,14 @@ def _source_lines(text: str) -> list[dict]:
     return lines
 
 
+STALE_PAGE = ("Not saved: the code changed since this page was loaded. "
+              "The page has been reloaded; check the code and try again.")
+
+
+def _page_is_current(request, req) -> bool:
+    return request.POST.get("code_hash") == code_hash(req.code)
+
+
 def _get_req(pk, req_id):
     return get_object_or_404(Requirement.objects.select_related("spec"), spec_id=pk, req_id=req_id)
 
@@ -141,6 +150,7 @@ def requirement(request, pk, req_id):
             "approved_by": req.approved_by, "approved_date": req.approved_date, "area": req.area,
             "categories": req.categories, "notes": req.notes}),
         "evidence": req.test_evidence(),
+        "code_hash": code_hash(req.code),
     }
     context.update(_test_panel_context(req))
     return render(request, "reviews/requirement.html", context)
@@ -172,6 +182,9 @@ def _save_test(request, req, values: dict, expected: str, tester: str) -> None:
 @require_POST
 def test_run(request, pk, req_id):
     req = _get_req(pk, req_id)
+    if not _page_is_current(request, req):
+        messages.error(request, STALE_PAGE)
+        return redirect("requirement", pk=pk, req_id=req_id)
     if not is_runnable(req.code):
         messages.error(request, "This requirement has no runnable code.")
         return redirect("requirement", pk=pk, req_id=req_id)
@@ -213,6 +226,12 @@ def test_delete(request, pk, req_id, test_id):
     req = _get_req(pk, req_id)
     get_object_or_404(Case, pk=test_id, requirement=req).delete()
     messages.info(request, "Test deleted.")
+    if req.status in ("Reviewed", "Approved") and signoff_problems(req, req.status, req.reviewed_by,
+                                                                   req.approved_by):
+        messages.warning(request, f"{req.req_id} was {req.status}; with this test gone it no longer has a "
+                                  "passing and a failing test on the current code, so it was set back to Draft.")
+        req.status = "Draft"
+        req.save(update_fields=["status"])
     return redirect("requirement", pk=pk, req_id=req_id)
 
 
@@ -234,6 +253,9 @@ def requirement_code(request, pk, req_id):
 @require_POST
 def requirement_signoff(request, pk, req_id):
     req = _get_req(pk, req_id)
+    if not _page_is_current(request, req):
+        messages.error(request, STALE_PAGE)
+        return redirect("requirement", pk=pk, req_id=req_id)
     form = SignoffForm(request.POST)
     if not form.is_valid():
         for field, errs in form.errors.items():

@@ -3,7 +3,7 @@ from django.test import TestCase
 
 from reviews.models import Requirement
 from reviews.models import TestCase as Case
-from reviews.services import import_spec
+from reviews.services import code_hash, import_spec
 
 FIXTURES = settings.REPO_ROOT / "tests" / "fixtures"
 
@@ -15,7 +15,8 @@ class TestPanelTests(TestCase):
         self.url = f"/specs/{self.spec.pk}/req/C.3.4.11/"
 
     def run_test(self, zinc="25", approval=False, expected="fail", tester="T. Ng"):
-        data = {"in_0": zinc, "expected": expected, "tested_by": tester}
+        data = {"in_0": zinc, "expected": expected, "tested_by": tester,
+                "code_hash": code_hash(Requirement.objects.get(pk=self.zinc.pk).code)}
         if approval:
             data["in_1"] = "on"
         return self.client.post(self.url + "tests/run/", data, follow=True)
@@ -51,7 +52,8 @@ class TestPanelTests(TestCase):
         self.assertFalse(Case.objects.exists())
 
     def test_expected_required(self):
-        r = self.client.post(self.url + "tests/run/", {"in_0": "25", "tested_by": "T"}, follow=True)
+        r = self.client.post(self.url + "tests/run/", {"in_0": "25", "tested_by": "T",
+                                                       "code_hash": code_hash(self.zinc.code)}, follow=True)
         self.assertContains(r, "Choose the expected result")
         self.assertFalse(Case.objects.exists())
 
@@ -59,13 +61,15 @@ class TestPanelTests(TestCase):
         self.run_test("10", expected="pass")
         self.run_test("25", expected="fail")
         self.client.post(self.url + "signoff/", {"status": "Reviewed", "reviewed_by": "R", "area": self.zinc.area,
-                                                 "categories": "all"})
+                                                 "categories": "all", "code_hash": code_hash(self.zinc.code)})
         self.assertEqual(Requirement.objects.get(pk=self.zinc.pk).status, "Reviewed")
         self.client.post(self.url + "code/", {"code": 'rule("C.3.4.11",\n  fail_if = material.pct["zinc"] > 30)'})
         r = self.client.get(self.url)
         self.assertContains(r, "stale")
+        current = Requirement.objects.get(pk=self.zinc.pk).code
         r = self.client.post(self.url + "signoff/", {"status": "Reviewed", "reviewed_by": "R",
-                                                     "area": self.zinc.area, "categories": "all"}, follow=True)
+                                                     "area": self.zinc.area, "categories": "all",
+                                                     "code_hash": code_hash(current)}, follow=True)
         self.assertContains(r, "Needs a current test")
         self.assertEqual(Requirement.objects.get(pk=self.zinc.pk).status, "Draft")
 
@@ -98,3 +102,31 @@ class TestPanelTests(TestCase):
         r = self.client.get(f"/specs/{self.spec.pk}/")
         self.assertContains(r, "✓ pass")
         self.assertContains(r, "✓ fail")
+
+    def test_stale_test_form_refused(self):
+        old_hash = code_hash(self.zinc.code)
+        self.client.post(self.url + "code/", {"code": 'rule("C.3.4.11",\n  fail_if = material.pct["zinc"] > 30)'})
+        r = self.client.post(self.url + "tests/run/", {"in_0": "25", "expected": "fail", "tested_by": "T",
+                                                       "code_hash": old_hash}, follow=True)
+        self.assertContains(r, "code changed since this page was loaded")
+        self.assertFalse(Case.objects.exists())
+
+    def test_deleting_evidence_resets_signoff(self):
+        self.run_test("10", expected="pass")
+        self.run_test("25", expected="fail")
+        self.client.post(self.url + "signoff/", {"status": "Approved", "reviewed_by": "R", "approved_by": "J",
+                                                 "area": self.zinc.area, "categories": "all",
+                                                 "code_hash": code_hash(self.zinc.code)})
+        self.assertEqual(Requirement.objects.get(pk=self.zinc.pk).status, "Approved")
+        fail_test = Case.objects.get(expected="fail")
+        r = self.client.post(self.url + f"tests/{fail_test.pk}/delete/", follow=True)
+        self.assertEqual(Requirement.objects.get(pk=self.zinc.pk).status, "Draft")
+        self.assertContains(r, "set back to Draft")
+
+    def test_evaluator_type_error_is_message_not_500(self):
+        code = 'rule("C.3.4.11",\n  fail_if = material.name in 5)'
+        Requirement.objects.filter(pk=self.zinc.pk).update(code=code)
+        r = self.client.post(self.url + "tests/run/", {"in_0": "steel", "expected": "fail", "tested_by": "T",
+                                                       "code_hash": code_hash(code)}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Test not saved")

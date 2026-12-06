@@ -47,7 +47,7 @@
     <div class="card shadow-sm"><div class="card-body">
       <h2 class="h6 text-uppercase text-muted">Review and sign-off</h2>
       <form method="post" action="{% url 'requirement_signoff' spec.pk req.req_id %}">
-        {% csrf_token %}
+        {% csrf_token %}<input type="hidden" name="code_hash" value="{{ code_hash }}">
         {% with f=signoff_form %}
         <div class="row g-2">
           <div class="col-md-4"><label class="form-label small" for="{{ f.status.id_for_label }}">Status</label>{{ f.status }}</div>

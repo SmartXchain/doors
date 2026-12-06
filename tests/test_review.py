@@ -68,3 +68,10 @@ def test_check_review_against_current_text():
     current = [ReviewRecord(req_id="A", source_text="1: new words", code='manual("A")')]
     msgs = check_review(saved, current=current)
     assert msgs and "text changed" in msgs[0]
+
+
+def test_rule_without_fail_if_refused():
+    for code in ('rule("A", applies_to = ["material"])', 'rule("A", fail_iff = part.type == "x")',
+                 'rule("A", material.pct["zinc"] > 5)'):
+        msgs = check_review([ReviewRecord(req_id="A", code=code)])
+        assert msgs and "fail_if" in msgs[0], code

@@ -168,6 +168,8 @@ def evaluate(code: str, values: dict[str, object]) -> TestResult:
         unless = bool(_eval(kwargs["unless"], converted)) if "unless" in kwargs else False
     except _Error as exc:
         return TestResult(outcome="error", detail=str(exc))
+    except TypeError as exc:
+        return TestResult(outcome="error", detail=f"these values cannot be compared this way ({exc})")
     condition = ast.unparse(kwargs["fail_if"])
     if fail_if and not unless:
         return TestResult(outcome="fail", detail=f"fail_if is true: {condition}")

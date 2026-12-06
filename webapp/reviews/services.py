@@ -168,6 +168,13 @@ def signoff_problems(req: Requirement, status: str, reviewed_by: str, approved_b
     return problems
 
 
+def code_hash(code: str) -> str:
+    """Fingerprint of the code a page was showing, so stale forms can be refused."""
+    import hashlib
+
+    return hashlib.sha256(code.encode("utf-8")).hexdigest()[:16]
+
+
 def code_problems(req_id: str, code: str) -> list[str]:
     from reqtool.models import ReviewRecord
     from reqtool.review import check_review

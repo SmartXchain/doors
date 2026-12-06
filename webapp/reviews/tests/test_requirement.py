@@ -6,7 +6,7 @@ from django.utils.html import escape
 
 from reviews.models import Requirement
 from reviews.models import TestCase as Case
-from reviews.services import import_spec
+from reviews.services import code_hash, import_spec
 
 FIXTURES = settings.REPO_ROOT / "tests" / "fixtures"
 ZINC_CODE_FRAGMENT = 'material.pct["zinc"] > 20'
@@ -20,7 +20,8 @@ class RequirementPageTests(TestCase):
 
     def signoff(self, **data):
         base = {"status": "Draft", "reviewed_by": "", "reviewed_date": "", "approved_by": "", "approved_date": "",
-                "area": self.zinc.area, "categories": "all", "notes": ""}
+                "area": self.zinc.area, "categories": "all", "notes": "",
+                "code_hash": code_hash(Requirement.objects.get(pk=self.zinc.pk).code)}
         base.update(data)
         return self.client.post(self.url + "signoff/", base, follow=True)
 
@@ -84,7 +85,8 @@ class RequirementPageTests(TestCase):
         ev = Requirement.objects.get(spec=self.spec, req_id="4.4.1")
         self.assertTrue(ev.code.startswith("evidence("))
         url = f"/specs/{self.spec.pk}/req/4.4.1/signoff/"
-        self.client.post(url, {"status": "Reviewed", "reviewed_by": "R", "area": ev.area, "categories": "all"})
+        self.client.post(url, {"status": "Reviewed", "reviewed_by": "R", "area": ev.area, "categories": "all",
+                               "code_hash": code_hash(ev.code)})
         self.assertEqual(Requirement.objects.get(pk=ev.pk).status, "Reviewed")
 
     def test_rejected_needs_nothing(self):
@@ -107,3 +109,20 @@ class RequirementPageTests(TestCase):
         self.assertContains(r, f'/specs/{self.spec.pk}/req/{reqs[i - 1].req_id}/')
         if i + 1 < len(reqs):
             self.assertContains(r, f'/specs/{self.spec.pk}/req/{reqs[i + 1].req_id}/')
+
+    def test_stale_signoff_form_refused(self):
+        self.add_tests(self.zinc)
+        old_hash = code_hash(self.zinc.code)
+        self.signoff(status="Approved", reviewed_by="R", approved_by="J")
+        new = 'rule("C.3.4.11",\n  fail_if = material.pct["zinc"] > 30)'
+        self.client.post(self.url + "code/", {"code": new})
+        self.add_tests(self.reload())
+        r = self.signoff(status="Approved", reviewed_by="R", approved_by="J", notes="typo fix", code_hash=old_hash)
+        self.assertContains(r, "code changed since this page was loaded")
+        self.assertEqual(self.reload().status, "Draft")
+
+    def test_rule_without_fail_if_cannot_skip_tests(self):
+        r = self.client.post(self.url + "code/", {"code": 'rule("C.3.4.11", applies_to = ["material"])'},
+                             follow=True)
+        self.assertContains(r, "fail_if")
+        self.assertIn(ZINC_CODE_FRAGMENT, self.reload().code)

@@ -72,3 +72,8 @@ def test_text_vs_number_is_error():
 
 def test_detail_explains():
     assert "material.pct['zinc'] > 20" in evaluate(ZINC, {"material.pct['zinc']": "25"}).detail
+
+
+def test_type_errors_are_error_results():
+    for code in ('rule("X", fail_if = material.name in 5)', 'rule("X", fail_if = [1] < material.name)'):
+        assert evaluate(code, {"material.name": "steel"}).outcome == "error"
