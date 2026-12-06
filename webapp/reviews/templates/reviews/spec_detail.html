@@ -13,6 +13,11 @@
     <a href="{% url 'approve_informational' spec.pk %}" class="btn btn-outline-success btn-sm">Approve informational items</a>
     <a href="{% url 'export_review' spec.pk %}" class="btn btn-outline-primary btn-sm">Download review CSV</a>
     <a href="{% url 'export_tests' spec.pk %}" class="btn btn-outline-secondary btn-sm">Download tests CSV</a>
+    {% if doc_report %}
+    <a href="{% url 'source_csv' spec.pk %}" class="btn btn-outline-secondary btn-sm">Download source CSV</a>
+    {% if spec.source_kind == "pdf" %}<a href="{% url 'original_file' spec.pk %}" target="_blank" rel="noopener" class="btn btn-outline-dark btn-sm">View PDF</a>
+    {% else %}<a href="{% url 'original_file' spec.pk %}" class="btn btn-outline-dark btn-sm">Download original</a>{% endif %}
+    {% endif %}
   </div>
 </div>
 
@@ -45,6 +50,16 @@
     {% for name, n in s.by_deliverable.items %}{{ name }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
   <div class="small mb-1"><b>Translation version:</b> {{ spec.translation_version }}
     {% if spec.profile_revision %}· <a href="{% url 'profile_revision' spec.profile spec.profile_revision.rev %}">profile revision</a>{% endif %}</div>
+  {% if doc_report %}{% url 'original_file' spec.pk as original %}
+  <div class="small mb-2 border-start border-3 border-warning ps-2" id="tables-note"><b>Tables</b> ({{ spec.source_kind|upper }}{% if doc_report.pages %}, {{ doc_report.pages }} {% if spec.source_kind == "pptx" %}slides{% else %}pages{% endif %}{% endif %}):
+    Tables found: {{ doc_report.tables_found }}. Could not be extracted: {{ doc_report.tables_not_extracted|length }}{% if doc_report.tables_not_extracted %}
+    ({% for t in doc_report.tables_not_extracted %}{% if spec.source_kind == "pdf" and t.page %}<a href="{{ original }}#page={{ t.page }}" target="_blank" rel="noopener">{{ t.label }} {{ t.where }}</a>{% else %}{{ t.label }} {{ t.where }}{% endif %}<span class="text-muted"> – {{ t.reason }}</span>{% if not forloop.last %}; {% endif %}{% endfor %}){% endif %}.
+    {% if no_text_ranges %}<div>Pages with no text (may be a table or figure):
+      {% for label, page in no_text_ranges %}<a href="{{ original }}#page={{ page }}" target="_blank" rel="noopener">{{ label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+    {% if doc_report.figures %}<div>Pictures and charts (may be a table or figure): {{ doc_report.figures|join:", " }}</div>{% endif %}
+    <div class="text-muted">Check these against the original; their text is in the rows as it was read.</div>
+  </div>
+  {% endif %}
   <div class="small text-muted mb-3">Knowledge base version {{ s.kb_version }} <span class="font-monospace" title="SHA-256 of standards/definitions.yaml">({{ s.kb_sha256|slice:":12" }})</span> · {{ spec.document_type }}</div>
   {% endwith %}
   <details class="mb-3"><summary class="small">How to read requirement words</summary>{% include "reviews/_strength_table.html" %}</details>

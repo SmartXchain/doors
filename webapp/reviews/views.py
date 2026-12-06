@@ -1,11 +1,13 @@
 import csv
 import datetime
+import io
 import json
 import re
 
 from django.contrib import messages
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
+from django.utils.http import content_disposition_header
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
@@ -42,8 +44,54 @@ def home(request):
 def _upload_list(request, key):
     meta = LISTS[key]
     items = [{"spec": s, "summary": spec_summary(s)}
-             for s in Specification.objects.filter(document_type=meta["type"])]
+             for s in Specification.objects.filter(document_type=meta["type"]).defer("source_file")]
     return render(request, "reviews/upload_list.html", {"items": items, "list": meta, "key": key})
+
+
+OFFICE_TYPES = {
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+
+def original_file(request, pk):
+    """The uploaded PDF (shown in the browser) or Word/PowerPoint file (downloaded)."""
+    spec = get_object_or_404(Specification, pk=pk)
+    if spec.source_kind == "csv" or spec.source_file is None:
+        raise Http404("uploaded as CSV")
+    if spec.source_kind == "pdf":
+        response = HttpResponse(bytes(spec.source_file), content_type="application/pdf")
+        response["Content-Disposition"] = content_disposition_header(False, spec.file_name)
+    else:
+        response = HttpResponse(bytes(spec.source_file), content_type=OFFICE_TYPES[spec.source_kind])
+        response["Content-Disposition"] = content_disposition_header(True, spec.file_name)
+    return response
+
+
+def source_csv(request, pk):
+    """The row-number / text CSV the uploaded file became (readable by Upload file and run.py)."""
+    spec = get_object_or_404(Specification, pk=pk)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Row", "Text"])
+    for row in spec.rows.order_by("number"):
+        writer.writerow([row.number, row.text])
+    stem = spec.file_name.rsplit(".", 1)[0] or "upload"
+    response = HttpResponse(buf.getvalue().encode("utf-8-sig"), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = content_disposition_header(True, f"{stem}-source.csv")
+    return response
+
+
+def page_ranges(pages: list[int]) -> list[tuple[str, int]]:
+    """[31, 32, 33, 34, 52] → [("31–34", 31), ("52", 52)]: label and the page a link opens."""
+    out, start = [], None
+    for i, p in enumerate(pages):
+        if start is None:
+            start = p
+        if i + 1 == len(pages) or pages[i + 1] != p + 1:
+            out.append((f"{start}–{p}" if p != start else str(p), start))
+            start = None
+    return out
 
 
 def spec_list(request):
@@ -256,6 +304,7 @@ def spec_detail(request, pk):
         "strengths": _strength_rows(spec_knowledge(spec)),
         "areas": AREAS, "types": TYPES, "statuses": STATUSES,
         "notes_form": NotesForm(initial={"notes": spec.notes}), "filtered": any(f.values()),
+        "doc_report": spec.report, "no_text_ranges": page_ranges(spec.report.no_text_pages) if spec.report else [],
         **_retranslate_context(spec),
     })
 

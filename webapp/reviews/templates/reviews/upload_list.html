@@ -12,7 +12,7 @@
 <table class="table table-hover align-middle mb-0 req-table">
   <thead class="table-light"><tr>
     <th>Name</th><th>Profile</th><th>Uploaded</th><th>Rows</th><th>Requirements</th>
-    <th>Translated</th><th>Review progress</th>
+    <th>Translated</th><th>Review progress</th><th>Original</th>
   </tr></thead>
   <tbody>
   {% for item in items %}{% with spec=item.spec s=item.summary %}
@@ -29,6 +29,9 @@
         <span class="badge text-bg-success">{{ s.status_counts.Approved }} Approved</span>
         <span class="badge text-bg-danger">{{ s.status_counts.Rejected }} Rejected</span>
       </td>
+      <td class="text-nowrap">{% if spec.source_kind == "pdf" %}<a href="{% url 'original_file' spec.pk %}" target="_blank" rel="noopener" class="btn btn-outline-dark btn-sm">View PDF</a>
+        {% elif spec.source_kind == "csv" %}<button type="button" class="btn btn-outline-secondary btn-sm" disabled title="uploaded as CSV">View PDF</button>
+        {% else %}<a href="{% url 'original_file' spec.pk %}" class="btn btn-outline-dark btn-sm">Download original</a>{% endif %}</td>
     </tr>
   {% endwith %}{% endfor %}
   </tbody>
