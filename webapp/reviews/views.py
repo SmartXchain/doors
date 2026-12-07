@@ -403,7 +403,8 @@ def _page_is_current(request, req) -> bool:
 
 
 def _get_req(pk, req_id):
-    return get_object_or_404(Requirement.objects.select_related("spec"), spec_id=pk, req_id=req_id)
+    return get_object_or_404(Requirement.objects.select_related("spec").defer("spec__source_file"),
+                             spec_id=pk, req_id=req_id)
 
 
 def requirement(request, pk, req_id):

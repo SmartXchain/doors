@@ -58,6 +58,16 @@ class DocumentPageTests(TestCase):
         for item in r.context["items"]:
             self.assertIn("source_file", item["spec"].get_deferred_fields())
 
+    def test_pages_do_not_load_the_file(self):
+        req = self.pdf.requirements.first()
+        self.assertIn("source_file", Specification.objects.get(pk=self.pdf.pk).get_deferred_fields())
+        from reviews.models import Requirement
+        self.assertIn("source_file", Requirement.objects.get(pk=req.pk).spec.get_deferred_fields())
+        for url in (f"/specs/{self.pdf.pk}/", f"/specs/{self.pdf.pk}/req/{req.req_id}/"):
+            r = self.client.get(url)
+            self.assertIn("source_file", r.context["spec"].get_deferred_fields(), url)
+        self.assertEqual(self.client.get(f"/specs/{self.pdf.pk}/original/").content, self.pdf_bytes)
+
     def test_source_csv_round_trip(self):
         r = self.client.get(f"/specs/{self.pdf.pk}/source.csv")
         self.assertTrue(r["Content-Disposition"].startswith("attachment"))

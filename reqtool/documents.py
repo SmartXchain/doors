@@ -55,7 +55,13 @@ def _pdf_pages(data: bytes) -> list[list[str]]:
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
-            raise ConversionError("This file could not be read as PDF: it is password-protected")
+            # many PDFs only restrict printing/copying: they open with an empty password
+            try:
+                opened = reader.decrypt("")
+            except (PyPdfError, NotImplementedError, ValueError):
+                opened = 0
+            if not opened:
+                raise ConversionError("This file could not be read as PDF: it is password-protected")
         pages = []
         for page in reader.pages:
             lines = [_clean(line) for line in (page.extract_text() or "").splitlines()]
@@ -63,7 +69,7 @@ def _pdf_pages(data: bytes) -> list[list[str]]:
         return pages
     except ConversionError:
         raise
-    except (PyPdfError, ValueError, KeyError, TypeError, OSError) as exc:
+    except Exception as exc:   # noqa: BLE001 — any parse failure of an untrusted file is shown to the engineer
         raise ConversionError(f"This file could not be read as PDF: {exc}") from None
 
 
@@ -84,25 +90,37 @@ def _table_quality(cells: list[list[Optional[str]]]) -> tuple[bool, str]:
     return True, ""
 
 
-def _pdf_tables(data: bytes, n_pages: int) -> list[list[tuple[bool, str]]]:
-    """Per page, the quality of each table pdfplumber finds (no tables if it cannot read the file)."""
+Found = tuple[bool, str, float]   # ok, reason, top of the table on its page
+
+
+def _pdf_tables(data: bytes, n_pages: int) -> tuple[list[list[Found]], list[list[float]]]:
+    """Per page: each table pdfplumber finds (quality and position), and where captions sit.
+
+    No tables if pdfplumber cannot read the file: every caption then shows as not extracted."""
     import pdfplumber
-    found: list[list[tuple[bool, str]]] = [[] for _ in range(n_pages)]
+    found: list[list[Found]] = [[] for _ in range(n_pages)]
+    caption_tops: list[list[float]] = [[] for _ in range(n_pages)]
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             for i, page in enumerate(pdf.pages[:n_pages]):
-                found[i] = [_table_quality(t.extract()) for t in page.find_tables()]
-    except Exception:   # noqa: BLE001 — unreadable to pdfplumber: captions then show as not extracted
+                found[i] = [(*_table_quality(t.extract()), t.bbox[1]) for t in page.find_tables()]
+                caption_tops[i] = [line["top"] for line in page.extract_text_lines()
+                                   if CAPTION_RX.match(_clean(line["text"])) and not CONTENTS_RX.search(line["text"])]
+    except Exception:   # noqa: BLE001 — see docstring
         pass
-    return found
+    return found, caption_tops
 
 
-def _table_notes(pages: list[list[str]], found: list[list[tuple[bool, str]]]) -> list[TableNote]:
+def _table_notes(pages: list[list[str]], found: list[list[Found]],
+                 caption_tops: list[list[float]] | None = None) -> list[TableNote]:
     """Pair tables with their "TABLE …" captions; a caption with no table is a note too.
 
-    A caption with no table on its page may belong to a table at the top of the next page.
-    A label seen before (a continued table) is merged into its first note, and so is a
-    table with no caption that comes first on the page right after a page with a table."""
+    - A caption with no table on its page may belong to a table at the top of the next page.
+    - A label seen before (a continued table) is merged into its first note; if that page
+      has no readable table, the table is marked not extracted.
+    - A table that comes first on a page, above any caption, right after a page with a
+      table, is that table continuing."""
+    caption_tops = caption_tops or [[] for _ in pages]
     notes: list[TableNote] = []
     by_label: dict[str, TableNote] = {}
 
@@ -120,32 +138,48 @@ def _table_notes(pages: list[list[str]], found: list[list[tuple[bool, str]]]) ->
             by_label[label] = note
         return note
 
-    pending: list[tuple[str, int]] = []
+    def no_table(label: str, page: int, continued: bool) -> None:
+        if label not in by_label:
+            add(label, page, False, NO_TABLE, captioned=True)
+        elif continued:   # "TABLE III. … - Continued" with no readable table on that page
+            merge(by_label[label], page, False, NO_TABLE)
+        # otherwise the line is a reference to a table already noted (a sentence wrapped onto "TABLE III.")
+
+    Caption = tuple[str, int, bool]   # label, page, says "continued"
+    pending: list[Caption] = []
     last: TableNote | None = None          # the table on the previous page, if it had one
-    for n, (lines, tables) in enumerate(zip(pages, found), start=1):
-        captions = [m.group(0) for m in (CAPTION_RX.match(line) for line in lines
-                                         if not CONTENTS_RX.search(line)) if m]
-        queue = pending + [(c, n) for c in captions]
+    for n, (lines, tables, tops) in enumerate(zip(pages, found, caption_tops), start=1):
+        captions: list[Caption] = []
+        for line in lines:
+            m = None if CONTENTS_RX.search(line) else CAPTION_RX.match(line)
+            if m:
+                captions.append((m.group(0), n, "continued" in line.lower()))
+        # a label seen again before its table: the later line is the caption, the earlier a reference
+        queue: list[Caption] = []
+        for cap in pending + captions:
+            queue = [q for q in queue if q[0] != cap[0]] + [cap]
+        carried = any(q[1] < n for q in queue)
         pending = []
+        first_caption = min(tops) if tops else None
         current: TableNote | None = None
-        for i, (ok, reason) in enumerate(tables):
-            if queue:
-                label, _ = queue.pop(0)
-                current = add(label, n, ok, reason, captioned=True)
-            elif i == 0 and last is not None:
+        for i, (ok, reason, top) in enumerate(tables):
+            above_captions = (not captions) or (first_caption is not None and top < first_caption)
+            if i == 0 and last is not None and not carried and above_captions:
                 merge(last, n, ok, reason)
                 current = last
+            elif queue:
+                label = queue.pop(0)[0]
+                current = add(label, n, ok, reason, captioned=True)
             else:
                 current = add(f"Table on page {n}", n, ok, reason, captioned=False)
         last = current
-        for label, cap_page in queue:
-            if cap_page == n:
-                pending.append((label, cap_page))
-            elif label not in by_label:
-                add(label, cap_page, False, NO_TABLE, captioned=True)
-    for label, cap_page in pending:
-        if label not in by_label:
-            add(label, cap_page, False, NO_TABLE, captioned=True)
+        for cap in queue:
+            if cap[1] == n:
+                pending.append(cap)
+            else:
+                no_table(*cap)
+    for cap in pending:
+        no_table(*cap)
     return notes
 
 
@@ -165,11 +199,30 @@ def _row_text(row) -> tuple[str, int]:
     return " | ".join(texts), len(texts)
 
 
+MAX_UNZIPPED = 500 * 1024 * 1024   # Word/PowerPoint are zip files: refuse "zip bombs" before parsing
+
+
+def _check_unzipped(data: bytes) -> None:
+    import zipfile
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            total = sum(info.file_size for info in z.infolist())
+    except (zipfile.BadZipFile, ValueError, OSError):
+        return   # not a zip: the reader reports it as unreadable
+    if total > MAX_UNZIPPED:
+        raise ConversionError("The file expands to more than 500 MB when opened")
+
+
+PICTURE_XPATH = ".//w:drawing|.//w:pict"
+
+
 def docx_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
-    """Paragraphs and table rows in document order; headers, footers and nested tables left out."""
+    """Paragraphs and table rows in document order, including content controls and nested
+    tables; headers and footers left out. Pictures (also inside tables) are listed."""
     import docx
     from docx.table import Table
     from docx.text.paragraph import Paragraph
+    _check_unzipped(data)
     try:
         doc = docx.Document(io.BytesIO(data))
     except Exception as exc:   # noqa: BLE001 — any parse failure is shown to the engineer
@@ -181,31 +234,64 @@ def docx_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
     def where() -> str:
         return f"after {heading}" if heading else "at start"
 
-    for child in doc.element.body.iterchildren():
-        tag = child.tag.rsplit("}", 1)[-1]
-        if tag == "p":
-            para = Paragraph(child, doc)
-            text = _clean(para.text)
-            if child.xpath(".//w:drawing"):
-                report.figures.append(f"picture {where()}")
-            if text:
-                rows.append(Row(number=len(rows) + 1, text=text))
-                if (para.style.name or "").startswith("Heading"):
+    def add_row(text: str) -> None:
+        if text:
+            rows.append(Row(number=len(rows) + 1, text=text))
+
+    def table(element) -> None:
+        tbl = Table(element, doc)
+        label = f"Table {len(report.tables) + 1}"
+        note = TableNote(label=label, where=where())
+        report.tables.append(note)
+        filled, pictures, nested = 0, 0, []
+        for row in tbl.rows:
+            text, count = _row_text(row)
+            filled += count
+            add_row(text)
+            for tc in dict.fromkeys(cell._tc for cell in row.cells):   # merged cells once
+                for child in tc.iterchildren():
+                    tag = child.tag.rsplit("}", 1)[-1]
+                    if tag == "p":
+                        pictures += len(child.xpath(PICTURE_XPATH))
+                    elif tag == "tbl":
+                        nested.append(child)
+            for child in nested:
+                table(child)
+            nested = []
+        report.figures.extend([f"picture in {label} {where()}"] * pictures)
+        if not filled:
+            note.ok, note.reason = False, EMPTY_TABLE
+
+    def blocks(parent) -> None:
+        nonlocal heading
+        for child in parent.iterchildren():
+            tag = child.tag.rsplit("}", 1)[-1]
+            if tag == "p":
+                para = Paragraph(child, doc)
+                text = _clean(para.text)
+                report.figures.extend([f"picture {where()}"] * len(child.xpath(PICTURE_XPATH)))
+                add_row(text)
+                if text and (para.style.name or "").startswith("Heading"):
                     heading = text
-        elif tag == "tbl":
-            table = Table(child, doc)
-            filled = 0
-            for row in table.rows:
-                text, count = _row_text(row)
-                filled += count
-                if text:
-                    rows.append(Row(number=len(rows) + 1, text=text))
-            n = len(report.tables) + 1
-            report.tables.append(TableNote(label=f"Table {n}", where=where(), ok=filled > 0,
-                                           reason="" if filled else EMPTY_TABLE))
+            elif tag == "tbl":
+                table(child)
+            elif tag == "sdt":   # content control: read what it holds
+                for content in child.iterchildren():
+                    if content.tag.endswith("}sdtContent"):
+                        blocks(content)
+
+    blocks(doc.element.body)
     if not rows:
         raise ConversionError(NO_TEXT)
     return rows, report
+
+
+def _shape_type(shape):
+    """python-pptx's shape type, or None for shapes it cannot classify (it raises for some)."""
+    try:
+        return shape.shape_type
+    except NotImplementedError:
+        return None
 
 
 def _slide_shapes(shapes) -> list:
@@ -213,7 +299,7 @@ def _slide_shapes(shapes) -> list:
     from pptx.enum.shapes import MSO_SHAPE_TYPE
     flat = []
     for shape in shapes:
-        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+        if _shape_type(shape) == MSO_SHAPE_TYPE.GROUP:
             flat.extend(_slide_shapes(shape.shapes))
         else:
             flat.append(shape)
@@ -221,9 +307,12 @@ def _slide_shapes(shapes) -> list:
 
 
 def pptx_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
-    """Slide by slide: text-box paragraphs and table rows; speaker notes left out."""
+    """Slide by slide: text-box paragraphs and table rows; speaker notes left out.
+    Pictures (also in placeholders), charts and other graphics (diagrams) are listed."""
     from pptx import Presentation
     from pptx.enum.shapes import MSO_SHAPE_TYPE
+    from pptx.shapes.graphfrm import GraphicFrame
+    _check_unzipped(data)
     try:
         prs = Presentation(io.BytesIO(data))
         slides = list(prs.slides)
@@ -235,8 +324,10 @@ def pptx_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
         for shape in _slide_shapes(slide.shapes):
             if getattr(shape, "has_chart", False) and shape.has_chart:
                 report.figures.append(f"chart on slide {n}")
-            elif shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+            elif _shape_type(shape) == MSO_SHAPE_TYPE.PICTURE or hasattr(type(shape), "image"):
                 report.figures.append(f"picture on slide {n}")
+            elif isinstance(shape, GraphicFrame) and not shape.has_table:
+                report.figures.append(f"diagram on slide {n}")
             elif getattr(shape, "has_table", False) and shape.has_table:
                 filled = 0
                 for row in shape.table.rows:
@@ -269,13 +360,19 @@ def convert_document(data: bytes, file_name: str) -> tuple[list[Row], DocumentRe
         raise ConversionError("The file must be a .csv, .pdf, .docx or .pptx file")
     if len(data) > MAX_BYTES:
         raise ConversionError("The file is larger than 50 MB")
-    return readers[ext](data)
+    try:
+        return readers[ext](data)
+    except ConversionError:
+        raise
+    except Exception as exc:   # noqa: BLE001 — never let a library error on an untrusted file become a 500
+        kind = {".pdf": "PDF", ".docx": "Word", ".pptx": "PowerPoint"}[ext]
+        raise ConversionError(f"This file could not be read as {kind}: {exc}") from None
 
 
 def pdf_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
     pages = _pdf_pages(data)
     report = DocumentReport(kind="pdf", pages=len(pages))
-    report.tables = _table_notes(pages, _pdf_tables(data, len(pages)))
+    report.tables = _table_notes(pages, *_pdf_tables(data, len(pages)))
     rows: list[Row] = []
     for n, lines in enumerate(pages, start=1):
         if sum(len(line.replace(" ", "")) for line in lines) < MIN_PAGE_CHARS:

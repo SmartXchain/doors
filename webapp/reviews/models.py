@@ -102,7 +102,15 @@ class DefinitionsVersion(InsertOnly):
         return knowledge_from_bytes(self.content.encode("utf-8"))
 
 
+class SpecificationManager(models.Manager):
+    """Leaves out the stored original file (up to 50 MB); it loads only when read."""
+
+    def get_queryset(self):
+        return super().get_queryset().defer("source_file")
+
+
 class Specification(models.Model):
+    objects = SpecificationManager()
     name = models.CharField(max_length=200, unique=True)
     profile = models.CharField(max_length=100)
     file_name = models.CharField(max_length=255)
@@ -148,6 +156,7 @@ class Specification(models.Model):
 
     class Meta:
         ordering = ["-uploaded_at"]
+        base_manager_name = "objects"   # requirement.spec and other relations defer the file too
 
     def __str__(self):
         return self.name
