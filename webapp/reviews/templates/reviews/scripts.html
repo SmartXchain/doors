@@ -1,0 +1,16 @@
+{% extends "reviews/base.html" %}
+{% block title %}Scripts{% endblock %}
+{% block breadcrumbs %}<li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+<li class="breadcrumb-item active" aria-current="page">Scripts</li>{% endblock %}
+{% block content %}
+<h1 class="h3">Scripts</h1>
+<p class="text-muted">NX Open Python journals to play in Siemens NX (File &rarr; Execute &rarr; NX Open, or
+  Tools &rarr; Journal &rarr; Play). Output CSV files hold model data: keep them inside the building.</p>
+<div class="table-responsive"><table class="table table-sm align-middle">
+  <thead><tr><th>Script</th><th>What it does</th><th></th></tr></thead>
+  <tbody>{% for s in items %}
+    <tr><td class="text-nowrap">{{ s.title }}</td><td class="small">{{ s.about }}</td>
+      <td><a class="btn btn-sm btn-outline-primary text-nowrap" href="{% url 'script_download' s.name %}">Download</a></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endblock %}

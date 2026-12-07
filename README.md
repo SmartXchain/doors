@@ -158,6 +158,7 @@ A Django + SQLite app for reviewing in the browser. The navigation bar has:
 | Profiles | Create and revise customer profiles (below) |
 | Specifications / Data packages | Uploads of each document type, with **Upload file** |
 | Definitions | The definitions and rules the translator applies (read-only) |
+| Scripts | NX Open Python journals to download and play in NX. For now: the read-only discovery journal, which writes date-stamped CSV files of what NX and Teamcenter provide |
 | Admin | Django admin: the people who may sign |
 
 ```bash

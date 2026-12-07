@@ -2,12 +2,14 @@
 
 NAV_BY_URL_NAME = {
     "home": "/", "spec_list": "/specifications/", "tdp_list": "/data-packages/",
-    "definitions": "/definitions/",
+    "definitions": "/definitions/", "scripts": "/scripts/",
+    "script_download": "/scripts/",
 }
 
 
 NAV_ITEMS = [("/", "Home"), ("/profiles/", "Profiles"), ("/specifications/", "Specifications"),
-             ("/data-packages/", "Data packages"), ("/definitions/", "Definitions"), ("/admin/", "Admin")]
+             ("/data-packages/", "Data packages"), ("/definitions/", "Definitions"), ("/scripts/", "Scripts"),
+             ("/admin/", "Admin")]
 
 
 def nav(request):

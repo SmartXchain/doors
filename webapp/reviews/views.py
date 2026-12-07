@@ -620,3 +620,28 @@ def requirement_signoff(request, pk, req_id):
     req.save()
     messages.success(request, f"Saved: {req.req_id} is {req.status}.")
     return redirect("requirement", pk=pk, req_id=req_id)
+
+
+SCRIPTS_DIR = __import__("pathlib").Path(__file__).resolve().parent / "nx_scripts"
+SCRIPTS = {
+    "discovery_journal": (
+        "Discovery journal",
+        "Read-only NX Open Python journal. Play it in NX with a part or assembly open: it walks the "
+        "assembly down to every part and writes date-stamped CSV files of what NX and Teamcenter "
+        "provide (attributes, materials, constraints, PMI and notes, expressions), plus the calls "
+        "that failed. It changes nothing in the model or in Teamcenter."),
+}
+
+
+def scripts(request):
+    items = [{"name": name, "title": title, "about": about} for name, (title, about) in SCRIPTS.items()]
+    return render(request, "reviews/scripts.html", {"items": items})
+
+
+def script_download(request, name):
+    if name not in SCRIPTS:
+        raise Http404("No such script")
+    data = (SCRIPTS_DIR / f"{name}.py").read_bytes()
+    response = HttpResponse(data, content_type="text/x-python; charset=utf-8")
+    response["Content-Disposition"] = content_disposition_header(True, f"{name}.py")
+    return response
