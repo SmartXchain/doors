@@ -14,6 +14,7 @@ from reqtool.models import Row
 
 NO_TEXT = "This file has no text layer (scanned?); it needs OCR first"
 MIN_PAGE_CHARS = 20   # a page with fewer non-whitespace characters counts as "no text"
+SCRAMBLED = "text in the rows may be scrambled"
 
 
 class ConversionError(ValueError):
@@ -42,6 +43,16 @@ class DocumentReport(BaseModel):
     @property
     def tables_not_extracted(self) -> list[TableNote]:
         return [t for t in self.tables if not t.ok]
+
+    @property
+    def tables_scrambled(self) -> list[TableNote]:
+        """Read as a table, but its rows did not come out whole in the text rows."""
+        return [t for t in self.tables if not t.ok and t.reason.startswith(SCRAMBLED)]
+
+    @property
+    def tables_unreadable(self) -> list[TableNote]:
+        """Not read as a table at all (empty, no rows or columns, or a caption with no table)."""
+        return [t for t in self.tables if not t.ok and not t.reason.startswith(SCRAMBLED)]
 
 
 def _clean(line: str) -> str:
@@ -90,20 +101,52 @@ def _table_quality(cells: list[list[Optional[str]]]) -> tuple[bool, str]:
     return True, ""
 
 
+def _in_order(cells: list[str], line: str) -> bool:
+    """Whether every cell's text appears in this line, left to right."""
+    at = 0
+    for cell in cells:
+        found = line.find(cell, at)
+        if found < 0:
+            return False
+        at = found + len(cell)
+    return True
+
+
+def _rows_intact(cells: list[list[Optional[str]]], lines: list[str]) -> tuple[bool, str]:
+    """Whether each table row came out whole in the page's text lines (the rows the engineer reviews).
+
+    A table row is intact when one line holds all its cells' text, in order. A cell that
+    wrapped onto several lines, or text read column by column, breaks this."""
+    table_rows = [[_clean(c) for c in row if c and _clean(c)] for row in cells]
+    table_rows = [r for r in table_rows if r]
+    broken = sum(1 for r in table_rows if not any(_in_order(r, line) for line in lines))
+    if broken:
+        return False, f"{SCRAMBLED}: {broken} of {len(table_rows)} table rows are split or out of order"
+    return True, ""
+
+
+def _check_table(cells: list[list[Optional[str]]], lines: list[str]) -> tuple[bool, str]:
+    ok, reason = _table_quality(cells)
+    return _rows_intact(cells, lines) if ok else (ok, reason)
+
+
 Found = tuple[bool, str, float]   # ok, reason, top of the table on its page
 
 
-def _pdf_tables(data: bytes, n_pages: int) -> tuple[list[list[Found]], list[list[float]]]:
+def _pdf_tables(data: bytes, pages: list[list[str]]) -> tuple[list[list[Found]], list[list[float]]]:
     """Per page: each table pdfplumber finds (quality and position), and where captions sit.
 
-    No tables if pdfplumber cannot read the file: every caption then shows as not extracted."""
+    A table pdfplumber reads is also checked against the page's text lines (pypdf), which
+    are what becomes the rows. No tables if pdfplumber cannot read the file: every caption
+    then shows as not extracted."""
     import pdfplumber
+    n_pages = len(pages)
     found: list[list[Found]] = [[] for _ in range(n_pages)]
     caption_tops: list[list[float]] = [[] for _ in range(n_pages)]
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             for i, page in enumerate(pdf.pages[:n_pages]):
-                found[i] = [(*_table_quality(t.extract()), t.bbox[1]) for t in page.find_tables()]
+                found[i] = [(*_check_table(t.extract(), pages[i]), t.bbox[1]) for t in page.find_tables()]
                 caption_tops[i] = [line["top"] for line in page.extract_text_lines()
                                    if CAPTION_RX.match(_clean(line["text"])) and not CONTENTS_RX.search(line["text"])]
     except Exception:   # noqa: BLE001 — see docstring
@@ -372,7 +415,7 @@ def convert_document(data: bytes, file_name: str) -> tuple[list[Row], DocumentRe
 def pdf_to_rows(data: bytes) -> tuple[list[Row], DocumentReport]:
     pages = _pdf_pages(data)
     report = DocumentReport(kind="pdf", pages=len(pages))
-    report.tables = _table_notes(pages, *_pdf_tables(data, len(pages)))
+    report.tables = _table_notes(pages, *_pdf_tables(data, pages))
     rows: list[Row] = []
     for n, lines in enumerate(pages, start=1):
         if sum(len(line.replace(" ", "")) for line in lines) < MIN_PAGE_CHARS:

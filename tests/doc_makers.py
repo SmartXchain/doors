@@ -17,8 +17,12 @@ def text_ops(lines: list[str], x: int = 72, y: int = 720, size: int = 11) -> byt
     return ("\n".join(out) + "\n").encode("latin-1")
 
 
-def grid_ops(x: int, y: int, col_widths: list[int], row_height: int, cells: list[list[str]]) -> bytes:
-    """A ruled table: stroked lines round every cell, text inside. (x, y) is the top-left corner."""
+def grid_ops(x: int, y: int, col_widths: list[int], row_height: int, cells: list[list[str]],
+             by_columns: bool = False) -> bytes:
+    """A ruled table: stroked lines round every cell, text inside. (x, y) is the top-left corner.
+
+    by_columns writes the cell text column by column, the way some PDF producers do, so a
+    text reader that follows the content stream gets the table scrambled."""
     rows = len(cells)
     width = sum(col_widths)
     out = ["0.5 w"]
@@ -28,12 +32,15 @@ def grid_ops(x: int, y: int, col_widths: list[int], row_height: int, cells: list
     for i in range(len(col_widths) + 1):
         xx = x + sum(col_widths[:i])
         out.append(f"{xx} {y} m {xx} {y - rows * row_height} l S")
-    for r, row in enumerate(cells):
-        for c, text in enumerate(row):
-            if text:
-                tx = x + sum(col_widths[:c]) + 4
-                ty = y - (r + 1) * row_height + 5
-                out.append(f"BT /F1 10 Tf {tx} {ty} Td ({_escape(text)}) Tj ET")
+    order = [(r, c) for r in range(rows) for c in range(len(cells[r]))]
+    if by_columns:
+        order.sort(key=lambda rc: (rc[1], rc[0]))
+    for r, c in order:
+        text = cells[r][c]
+        if text:
+            tx = x + sum(col_widths[:c]) + 4
+            ty = y - (r + 1) * row_height + 5
+            out.append(f"BT /F1 10 Tf {tx} {ty} Td ({_escape(text)}) Tj ET")
     return ("\n".join(out) + "\n").encode("latin-1")
 
 

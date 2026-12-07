@@ -87,6 +87,20 @@ class DocumentPageTests(TestCase):
         self.assertContains(r, "31–34")
         self.assertContains(r, f'href="/specs/{self.pdf.pk}/original/#page=52"', html=False)
 
+    def test_scrambled_tables_listed_apart(self):
+        data = report(tables=[
+            TableNote(label="TABLE I", where="page 3", page=3),
+            TableNote(label="TABLE II", where="page 5", page=5, ok=False,
+                      reason="text in the rows may be scrambled: 2 of 6 table rows are split or out of order"),
+            TableNote(label="TABLE III", where="page 14", page=14, ok=False, reason="caption found but no table could be read"),
+        ])
+        Specification.objects.filter(pk=self.pdf.pk).update(document_report=data)
+        r = self.client.get(f"/specs/{self.pdf.pk}/")
+        self.assertContains(r, "Tables found: 3. Could not be extracted: 1")
+        self.assertContains(r, "Text may be scrambled in the rows: 1")
+        self.assertContains(r, "2 of 6 table rows are split or out of order")
+        self.assertContains(r, f'href="/specs/{self.pdf.pk}/original/#page=5"', html=False)
+
     def test_figures_listed(self):
         data = report(kind="pptx", tables=[], no_text_pages=[], figures=["picture on slide 2", "chart on slide 4"])
         Specification.objects.filter(pk=self.pdf.pk).update(document_report=data, source_kind="pptx")

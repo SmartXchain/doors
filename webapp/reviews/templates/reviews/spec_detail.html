@@ -52,8 +52,11 @@
     {% if spec.profile_revision %}· <a href="{% url 'profile_revision' spec.profile spec.profile_revision.rev %}">profile revision</a>{% endif %}</div>
   {% if doc_report %}{% url 'original_file' spec.pk as original %}
   <div class="small mb-2 border-start border-3 border-warning ps-2" id="tables-note"><b>Tables</b> ({{ spec.source_kind|upper }}{% if doc_report.pages %}, {{ doc_report.pages }} {% if spec.source_kind == "pptx" %}slides{% else %}pages{% endif %}{% endif %}):
-    Tables found: {{ doc_report.tables_found }}. Could not be extracted: {{ doc_report.tables_not_extracted|length }}{% if doc_report.tables_not_extracted %}
-    ({% for t in doc_report.tables_not_extracted %}{% if spec.source_kind == "pdf" and t.page %}<a href="{{ original }}#page={{ t.page }}" target="_blank" rel="noopener">{{ t.label }} {{ t.where }}</a>{% else %}{{ t.label }} {{ t.where }}{% endif %}<span class="text-muted"> – {{ t.reason }}</span>{% if not forloop.last %}; {% endif %}{% endfor %}){% endif %}.
+    Tables found: {{ doc_report.tables_found }}. Could not be extracted: {{ doc_report.tables_unreadable|length }}{% if doc_report.tables_unreadable %}
+    ({% for t in doc_report.tables_unreadable %}{% if spec.source_kind == "pdf" and t.page %}<a href="{{ original }}#page={{ t.page }}" target="_blank" rel="noopener">{{ t.label }} {{ t.where }}</a>{% else %}{{ t.label }} {{ t.where }}{% endif %}<span class="text-muted"> – {{ t.reason }}</span>{% if not forloop.last %}; {% endif %}{% endfor %}){% endif %}.
+    {% if doc_report.tables_scrambled %}<details><summary>Text may be scrambled in the rows: {{ doc_report.tables_scrambled|length }}
+      <span class="text-muted">(read as a table, but some table rows did not come out whole, often cells that wrap onto several lines)</span></summary>
+      <ul class="mb-1">{% for t in doc_report.tables_scrambled %}<li><a href="{{ original }}#page={{ t.page }}" target="_blank" rel="noopener">{{ t.label }} {{ t.where }}</a><span class="text-muted"> – {{ t.reason|cut:"text in the rows may be scrambled: " }}</span></li>{% endfor %}</ul></details>{% endif %}
     {% if no_text_ranges %}<div>Pages with no text (may be a table or figure):
       {% for label, page in no_text_ranges %}<a href="{{ original }}#page={{ page }}" target="_blank" rel="noopener">{{ label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
     {% if doc_report.figures %}<div>Pictures and charts (may be a table or figure): {{ doc_report.figures|join:", " }}</div>{% endif %}

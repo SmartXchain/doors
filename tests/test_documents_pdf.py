@@ -103,6 +103,33 @@ def test_appendix_label():
     assert [t.label for t in report.tables] == ["TABLE A-IV"]
 
 
+SCRAMBLED = "text in the rows may be scrambled: 3 of 3 table rows are split or out of order"
+
+
+def test_table_scrambled_in_rows_flagged():
+    page = text_ops([CAPTION, "Text above the table that is long enough."]) + grid_ops(
+        72, 650, [120, 120, 120], 20, FILLED, by_columns=True)
+    _, report = pdf_to_rows(make_pdf([page]))
+    assert [(t.label, t.ok, t.reason) for t in report.tables] == [("TABLE I", False, SCRAMBLED)]
+
+
+def test_scrambled_counted_apart():
+    bad = [["", "", ""], ["", "", ""], ["", "", "x"]]
+    scrambled = text_ops(["TABLE II. Other", "Text above the table that is long enough."]) + grid_ops(
+        72, 650, [120, 120, 120], 20, FILLED, by_columns=True)
+    _, report = pdf_to_rows(make_pdf([_table_page(bad), scrambled]))
+    assert [t.label for t in report.tables_unreadable] == ["TABLE I"]
+    assert [t.label for t in report.tables_scrambled] == ["TABLE II"]
+    assert len(report.tables_not_extracted) == 2
+
+
+def test_scrambled_continuation_marks_table():
+    cont = grid_ops(72, 700, [120, 120, 120], 20, FILLED, by_columns=True)
+    _, report = pdf_to_rows(make_pdf([_table_page(FILLED), cont]))
+    assert [(t.label, t.ok) for t in report.tables] == [("TABLE I", False)]
+    assert report.tables[0].reason == SCRAMBLED + " on page 2"
+
+
 def test_counts():
     bad = [["", "", ""], ["", "", ""], ["", "", "x"]]
     page3 = text_ops(["TABLE III. Missing", "No grid here, only words on the page."])

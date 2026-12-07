@@ -233,6 +233,10 @@ Only `/admin/` needs a login; the review pages have none yet.
     "TABLE IV." caption where there is one, or the exact count in Word and PowerPoint.
   - **Could not be extracted:** the cells came out empty or not as a table, or a caption
     had no table under it. Each links to its page.
+  - **Text may be scrambled in the rows** (PDF): the table was read, but some of its rows
+    don't appear whole, in order, on one line of the rows you review. This is usually a
+    cell that wraps onto several lines, or a PDF that stores text column by column. Each
+    entry gives how many table rows are affected and links to its page.
   - **Pages with no text:** in a PDF, pages with almost no text, such as scanned
     drawings. Word and PowerPoint list their pictures and charts the same way. Both are
     marked "may be a table or figure".
