@@ -7,5 +7,5 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install --no-index --find-links wheels/ -r requirements.txt --quiet
 python -c "import spacy; spacy.load('en_core_web_sm'); print('spaCy model OK')"
-pytest -q
+python manage.py test
 echo "Installed. Activate with: . .venv/bin/activate"

@@ -1,7 +1,0 @@
-# Generic profile used when no profile is given.
-# Seed: the web site loads this file once as Rev – and keeps later revisions in its database.
-# Recognises common numbering: 3.2.1, A.1.2, 3.2.1.a, REQ-0012, SRS-104.
-# Run `python run.py SPEC.csv --suggest-profile` to draft a better one.
-name: generic
-mode: numbered
-id_regex: '^(?P<id>(?:[A-Z]{2,6}-\d+|(?:\d+|[A-Z])(?:\.\d+)+(?:\.[a-z])?))\.?\s+(?:(?P<title>[A-Z][^.]{0,80}?)\.\s+)?(?P<rest>.*)$'

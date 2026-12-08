@@ -13,13 +13,40 @@ MIL-STD-11991C (Distribution A, public release) is included as a worked
 example. Nothing in the program is specific to it; each customer
 specification gets its own **profile**.
 
+## Project layout
+
+A standard Django project, laid out as in the Django tutorial: `manage.py` at the top,
+one project package for settings, and two apps. Every command, including the
+translator's, runs through `manage.py`.
+
+```
+manage.py                  Django's command-line utility
+reviewsite/                project package: settings.py, urls.py, wsgi.py, asgi.py
+reviews/                   app: the review site (models, views, forms, templates, migrations)
+  nx_scripts/              NX Open journals offered on the Scripts page
+  tests/
+translator/                app: the translation engine; no database tables of its own
+  management/commands/     translate, suggest_profile, check_review
+  templates/translator/    the self-contained HTML review page
+  data/profiles/           customer profiles (YAML)
+  data/patterns/           translation patterns (YAML)
+  data/standards/          definitions.yaml, the knowledge base
+  data/examples/           mil-std-11991.csv, the worked example
+  tests/                   engine tests, fixtures/, js/ (review page logic, Node)
+docs/                      design notes and plans
+scripts/build_wheels.sh    fetch the offline install bundle (internet machine only)
+install_offline.sh         install from wheels/ on the offline machine
+```
+
+`reviews` imports from `translator`; `translator` imports nothing from `reviews`.
+
 ## Development setup (uv)
 
 ```bash
-uv sync                      # creates .venv from pyproject.toml + uv.lock
-uv run pytest                # translator tests
-uv run python run.py --help
-cd webapp && uv run python manage.py runserver 127.0.0.1:8000
+uv sync                                         # creates .venv from pyproject.toml + uv.lock
+uv run python manage.py test                    # every test, both apps
+uv run python manage.py help translate
+uv run python manage.py runserver 127.0.0.1:8000
 ```
 
 ## Install (no network)
@@ -36,19 +63,22 @@ cd webapp && uv run python manage.py runserver 127.0.0.1:8000
 
 ```bash
 # 1. Draft a profile for a new customer specification, then edit it
-python run.py customer-spec.csv --suggest-profile > profiles/customer-x.yaml
+python manage.py suggest_profile customer-spec.csv > translator/data/profiles/customer-x.yaml
 
 # 2. Build, translate, and produce the review page
-python run.py customer-spec.csv --profile profiles/customer-x.yaml
+python manage.py translate customer-spec.csv --profile translator/data/profiles/customer-x.yaml
 #    -> out/customer-x/customer-x-requirements-review.html          (open in a browser)
 #    -> out/customer-x/customer-x-requirements-review-initial.csv   (same data as CSV)
 #    -> out/customer-x/customer-x-coverage-report.csv               (how much was translated)
 
 # 3. Check a saved review (valid code, known fields, sign-off names)
-python run.py --check-review customer-x-requirements-review-2026-12-06.csv
+python manage.py check_review customer-x-requirements-review-2026-12-06.csv
 ```
 
-Example: `python run.py mil-std-11991.csv --profile profiles/mil-std-11991c.yaml`
+Example:
+`python manage.py translate translator/data/examples/mil-std-11991.csv --profile translator/data/profiles/mil-std-11991c.yaml`
+
+`check_review` exits with status 1 when it finds problems.
 
 ## Review workflow
 
@@ -61,14 +91,14 @@ Example: `python run.py mil-std-11991.csv --profile profiles/mil-std-11991c.yaml
 4. Press **Save** often. It downloads a CSV. To continue later, open the page
    and press **Load** with that CSV. Edits are also kept in the browser as a
    backup, and the page warns before closing with unsaved changes.
-5. Run `python run.py --check-review <saved>.csv` before handing over.
+5. Run `python manage.py check_review <saved>.csv` before handing over.
 
 "Needs manual translation" means no pattern matched. The engineer writes the
 code by hand, or adds a pattern (below) so the next run covers it.
 
 ## Requirement strength and the knowledge base
 
-`standards/definitions.yaml` holds every definition and rule the translator uses
+`translator/data/standards/definitions.yaml` holds every definition and rule the translator uses
 beyond the profile and patterns: requirement words and their strength, list
 lead-ins, document types, sections that may not hold requirements, quality terms
 (key characteristic, not applicable, ...) and the TDP deliverables. Its entries are
@@ -100,7 +130,7 @@ file version always give the same result.
 
 ## Writing a profile
 
-Copy `profiles/mil-std-11991c.yaml`, which is commented line by line. A profile sets:
+Copy `translator/data/profiles/mil-std-11991c.yaml`, which is commented line by line. A profile sets:
 
 | Key | Purpose |
 |---|---|
@@ -117,7 +147,7 @@ Copy `profiles/mil-std-11991c.yaml`, which is commented line by line. A profile 
 
 ## Adding a pattern
 
-Patterns are plain YAML. Shared ones are in `patterns/shared.yaml` (read its
+Patterns are plain YAML. Shared ones are in `translator/data/patterns/shared.yaml` (read its
 header comment). Customer-specific ones go in the file named by the profile's
 `patterns_file`. Example:
 
@@ -130,7 +160,7 @@ header comment). Customer-specific ones go in the file named by the profile's
     fail_if: 'part.type == "{item}"'
 ```
 
-Field names must exist in `reqtool/vocabulary.py`. The tool refuses to load a
+Field names must exist in `translator/vocabulary.py`. The tool refuses to load a
 pattern that uses an unknown field. Patterns are tried in order, and the first
 match wins, so the same input always gives the same code. Rerun and compare
 the coverage report.
@@ -148,9 +178,9 @@ evidence("4.4.1", needs = "Documented procedure: ...", check = "manual")
 manual("5.2.3")
 ```
 
-## Web app (demo)
+## Review site
 
-A Django + SQLite app for reviewing in the browser. The navigation bar has:
+The `reviews` app: Django + SQLite, for reviewing in the browser. The navigation bar has:
 
 | Page | What it is for |
 |---|---|
@@ -162,15 +192,14 @@ A Django + SQLite app for reviewing in the browser. The navigation bar has:
 | Admin | Django admin: the people who may sign |
 
 ```bash
-cd webapp
 uv run python manage.py migrate                 # first time, and after model changes
 uv run python manage.py createsuperuser         # once: the login for Admin only
 uv run python manage.py runserver 127.0.0.1:8000   # open http://127.0.0.1:8000/
 ```
 
 **Profiles on the site.** Profiles and the definitions live in the database. On first use
-the site loads `profiles/*.yaml` (each becomes **Rev –**) and records
-`standards/definitions.yaml`; after that the files are only seeds and examples.
+the site loads `translator/data/profiles/*.yaml` (each becomes **Rev –**) and records
+`translator/data/standards/definitions.yaml`; after that the files are only seeds and examples.
 
 - **New profile** starts from generic's settings; give it a name (lower-case letters,
   digits, dashes; fixed once created). **Edit** saves the **next revision** (–, A, B … Z,
@@ -183,9 +212,9 @@ the site loads `profiles/*.yaml` (each becomes **Rev –**) and records
   shall/must, a blank reason, no change at all, or when someone saved a newer revision
   after you opened the page.
 - **Changes** on the Profiles list shows what each revision added and removed.
-  **Export YAML** on a revision downloads it for `run.py --profile` (its revision is
+  **Export YAML** on a revision downloads it for `manage.py translate --profile` (its revision is
   stamped in the review CSV).
-- If `standards/definitions.yaml` changes (bump its `version`), the next upload records the
+- If `translator/data/standards/definitions.yaml` changes (bump its `version`), the next upload records the
   new copy; earlier uploads keep the one they used.
 
 **Version stamps.** Every upload records its profile revision, its **data version** (upload
@@ -245,7 +274,7 @@ Only `/admin/` needs a login; the review pages have none yet.
     against the original.
 - **View PDF** (lists and upload page) opens the stored PDF in a new tab. Word and
   PowerPoint uploads offer **Download original** instead. **Download source CSV** gives
-  the rows the file became, which can also be used with `run.py`. Re-translated uploads
+  the rows the file became, which can also be used with `manage.py translate`. Re-translated uploads
   keep the same original.
 - Each requirement page starts with the requirement-word table, and the requirement words
   in the original text are highlighted in their strength's colour.
@@ -263,21 +292,20 @@ Only `/admin/` needs a login; the review pages have none yet.
     skipped and listed.
 - **Download review CSV** on a spec page gives the old columns first, then the quality
   columns (document type, strength, applicability, justification, KC, deliverable, flags,
-  knowledge base version), so `python run.py --check-review <file>` works on it.
+  knowledge base version), so `python manage.py check_review <file>` works on it.
 - **After updating the code**, delete `db.sqlite3` and run `python manage.py migrate`
   again: uploads are development data and are not migrated.
 
-Tests: `cd webapp && python manage.py test reviews`
-
-## Development
+## Tests
 
 ```bash
-pytest -q                             # translator tests
-(cd webapp && python manage.py test reviews)   # web app tests
-node --test tests/js/*.test.mjs       # review page logic tests (Node, development only)
+python manage.py test                              # everything
+python manage.py test translator                   # engine only
+python manage.py test reviews                      # review site only
+node --test translator/tests/js/review.test.mjs    # review page logic (Node, development only)
 ```
 
 Later options already allowed for: a local language model (e.g. Google's
 downloadable Gemma models) can implement the `Translator` interface in
-`reqtool/translate.py` for requirements the patterns leave as manual. The
+`translator/translate.py` for requirements the patterns leave as manual. The
 saved review CSV columns are fixed for a future import into PostgreSQL/Django.
